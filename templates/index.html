@@ -333,13 +333,19 @@
                         {{ daily_goal }} kcal left
                     </span>
                     <p id="health-burned-badge" class="hidden text-[11px] font-semibold text-orange-500 mt-1.5">
-                        🔥 +<span id="health-burned-val">0</span> kcal burned (Apple Health)
+                        🔥<span id="health-burned-val">0</span> kcal burned
                     </p>
                 </div>
 
-                <div class="w-full bg-gray-200 h-2.5 rounded-full overflow-hidden mb-4">
+               <!-- Segmented Progress Bar (Net Food + Burned portion carved out of Food) -->
+                <div class="w-full bg-gray-200 h-2.5 rounded-full overflow-hidden flex">
                     <div id="progress-bar" class="bg-indigo-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    <div id="burned-progress-bar" class="bg-orange-500 h-full transition-all duration-300" style="width: 0%"></div>
                 </div>
+                <p id="combined-kcal-note" class="hidden text-[10px] text-gray-400 mt-1.5 mb-3">
+                    Net intake (food − burned): <span id="combined-kcal-val" class="font-semibold text-gray-600">0</span> kcal
+                </p>
+                <div id="progress-spacer" class="mb-4"></div>
 
                 <!-- Macros Grid -->
                 <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-gray-100 text-left">
@@ -2140,6 +2146,7 @@
                 const totalElement = document.getElementById('total-calories');
                 const remainingBadge = document.getElementById('calories-remaining-badge');
                 const progressBar = document.getElementById('progress-bar');
+                const burnedBar = document.getElementById('burned-progress-bar');
 
                 let totalKcal = 0, totalP = 0, totalC = 0, totalF = 0, totalFib = 0;
                 userItems.forEach(item => {
@@ -2150,17 +2157,24 @@
                     totalFib += item.fiber || 0;
                 });
 
-                const effectiveGoal = dailyGoal + activeBurnedKcal;
-                document.getElementById('goal-display-text').innerText = effectiveGoal;
+                document.getElementById('goal-display-text').innerText = dailyGoal;
 
                 const burnedBadge = document.getElementById('health-burned-badge');
-                if (burnedBadge) {
-                    if (activeBurnedKcal > 0) {
-                        document.getElementById('health-burned-val').innerText = activeBurnedKcal;
-                        burnedBadge.classList.remove('hidden');
-                    } else {
-                        burnedBadge.classList.add('hidden');
-                    }
+                const combinedNote = document.getElementById('combined-kcal-note');
+                const progressSpacer = document.getElementById('progress-spacer');
+
+                if (activeBurnedKcal > 0) {
+                    document.getElementById('health-burned-val').innerText = activeBurnedKcal;
+                    burnedBadge.classList.remove('hidden');
+
+                    const netKcal = Math.max(0, totalKcal - activeBurnedKcal);
+                    document.getElementById('combined-kcal-val').innerText = netKcal;
+                    combinedNote.classList.remove('hidden');
+                    progressSpacer.classList.add('hidden');
+                } else {
+                    burnedBadge.classList.add('hidden');
+                    combinedNote.classList.add('hidden');
+                    progressSpacer.classList.remove('hidden');
                 }
 
                 totalElement.innerText = totalKcal;
@@ -2169,18 +2183,33 @@
                 document.getElementById('total-fat').innerText = totalF.toFixed(1);
                 document.getElementById('total-fiber').innerText = totalFib.toFixed(1);
 
-                const diffKcal = effectiveGoal - totalKcal;
-                if (diffKcal >= 0) {
-                    remainingBadge.innerText = `${diffKcal} kcal left`;
+                const netFoodKcal = Math.max(0, totalKcal - activeBurnedKcal);
+                const rawDiff = dailyGoal - totalKcal;
+                const netDiff = dailyGoal - netFoodKcal;
+
+                if (netDiff >= 0) {
+                    if (rawDiff >= 0) {
+                        remainingBadge.innerText = `${rawDiff} kcal left`;
+                    } else {
+                        remainingBadge.innerText = `In target (${netDiff} burned kcal left)`;
+                    }
                     remainingBadge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
                     progressBar.className = 'bg-indigo-600 h-full transition-all duration-300';
                 } else {
-                    remainingBadge.innerText = `${Math.abs(diffKcal)} kcal over`;
+                    remainingBadge.innerText = `${Math.abs(netDiff)} kcal over`;
                     remainingBadge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-red-50 text-red-600';
                     progressBar.className = 'bg-red-500 h-full transition-all duration-300';
                 }
 
-                progressBar.style.width = `${Math.min((totalKcal / (effectiveGoal || 1)) * 100, 100)}%`;
+                const safeGoal = dailyGoal || 1;
+                const totalFoodPct = Math.min((totalKcal / safeGoal) * 100, 100);
+                const netFoodPct = Math.min((netFoodKcal / safeGoal) * 100, totalFoodPct);
+                const burnedPct = Math.max(0, totalFoodPct - netFoodPct);
+
+                progressBar.style.width = `${netFoodPct}%`;
+                if (burnedBar) {
+                    burnedBar.style.width = `${burnedPct}%`;
+                }
                 document.getElementById('bar-protein').style.width = `${Math.min((totalP / (macroTargets.protein || 1)) * 100, 100)}%`;
                 document.getElementById('bar-carbs').style.width = `${Math.min((totalC / (macroTargets.carbs || 1)) * 100, 100)}%`;
                 document.getElementById('bar-fat').style.width = `${Math.min((totalF / (macroTargets.fat || 1)) * 100, 100)}%`;
