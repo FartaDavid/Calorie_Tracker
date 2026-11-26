@@ -1,4 +1,5 @@
 import os
+import secrets
 import re
 import json
 import sqlite3
@@ -11,7 +12,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "cheie-secreta-super-sigura-calorii-2026")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY")
 app.permanent_session_lifetime = timedelta(days=30)
 
 load_dotenv(override=True)
@@ -98,6 +99,17 @@ def init_db():
             UNIQUE(user_from, user_to)
         )
     ''')
+    
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS health_sync (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            active_kcal INTEGER NOT NULL DEFAULT 0,
+            data TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(user, data)
+        )
+    ''')
 
     # Safe migrations for existing databases
     c.execute("PRAGMA table_info(users)")
@@ -107,13 +119,16 @@ def init_db():
         'birth_date': 'TEXT DEFAULT NULL',
         'gender': "TEXT DEFAULT 'unspecified'",
         'activity_level': "TEXT DEFAULT 'moderate'",
-        'theme_mode': "TEXT NOT NULL DEFAULT 'light'",
-        'accent_color': "TEXT NOT NULL DEFAULT '#4f46e5'"
+        'sync_token': 'TEXT DEFAULT NULL'
     }
     for col, col_type in new_user_cols.items():
         if col not in user_cols:
             c.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
-
+            
+    c.execute("SELECT id FROM users WHERE sync_token IS NULL OR sync_token = ''")
+    for (u_id,) in c.fetchall():
+        c.execute("UPDATE users SET sync_token = ? WHERE id = ?", (secrets.token_urlsafe(24), u_id))        
+    
     c.execute("PRAGMA table_info(meals)")
     meal_cols = [row[1] for row in c.fetchall()]
     new_meal_cols = {
@@ -1061,6 +1076,100 @@ def get_friend_progress(friend_username):
         'daily_goal': f_goal,
         'macro_targets': f_macro_targets,
         'meals': meals_list
+    })
+    
+# 12. Apple Health Sync (via iOS Shortcuts)
+@app.route('/api/health_token', methods=['GET', 'POST'])
+def health_token():
+    if 'username' not in session:
+        return jsonify({'status': 'unauthorized'}), 401
+
+    conn = sqlite3.connect('calories.db')
+    c = conn.cursor()
+
+    if request.method == 'POST':
+        new_token = secrets.token_urlsafe(24)
+        c.execute('UPDATE users SET sync_token = ? WHERE username = ?', (new_token, session['username']))
+        conn.commit()
+        conn.close()
+        return jsonify({'status': 'succes', 'token': new_token})
+
+    c.execute('SELECT sync_token FROM users WHERE username = ?', (session['username'],))
+    row = c.fetchone()
+    token = row[0] if row and row[0] else secrets.token_urlsafe(24)
+    if not row or not row[0]:
+        c.execute('UPDATE users SET sync_token = ? WHERE username = ?', (token, session['username']))
+        conn.commit()
+    conn.close()
+    return jsonify({'token': token})
+
+@app.route('/api/sync_health', methods=['POST'])
+def sync_health():
+    data = request.get_json(silent=True) or request.form or {}
+    token = (data.get('token') or request.headers.get('X-Sync-Token') or '').strip()
+
+    if not token:
+        return jsonify({'status': 'error', 'message': 'Missing sync token'}), 401
+
+    conn = sqlite3.connect('calories.db')
+    c = conn.cursor()
+    c.execute('SELECT username FROM users WHERE sync_token = ?', (token,))
+    row = c.fetchone()
+
+    if not row:
+        conn.close()
+        return jsonify({'status': 'error', 'message': 'Invalid sync token'}), 403
+
+    username = row[0]
+    try:
+        # Shortcuts poate trimite un număr sau o listă de numere separate prin linie nouă
+        raw_kcal = str(data.get('active_kcal', 0)).strip()
+        if '\n' in raw_kcal:
+            total_kcal = round(sum(float(x) for x in raw_kcal.splitlines() if x.strip()))
+        else:
+            total_kcal = round(float(raw_kcal))
+    except (ValueError, TypeError):
+        conn.close()
+        return jsonify({'status': 'error', 'message': 'Invalid active_kcal value'}), 400
+
+    target_date = (data.get('date') or str(date.today())).strip()[:10]
+
+    c.execute(
+        '''INSERT INTO health_sync (user, active_kcal, data, updated_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(user, data) DO UPDATE SET
+               active_kcal = excluded.active_kcal,
+               updated_at = excluded.updated_at''',
+        (username, max(0, total_kcal), target_date, datetime.now().strftime('%H:%M'))
+    )
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        'status': 'succes',
+        'user': username,
+        'date': target_date,
+        'active_kcal': max(0, total_kcal)
+    })
+
+@app.route('/api/health_calories', methods=['GET'])
+def get_health_calories():
+    if 'username' not in session:
+        return jsonify({'active_kcal': 0}), 401
+
+    target_date = request.args.get('date') or str(date.today())
+    conn = sqlite3.connect('calories.db')
+    c = conn.cursor()
+    c.execute(
+        'SELECT active_kcal, updated_at FROM health_sync WHERE user = ? AND data = ?',
+        (session['username'], target_date)
+    )
+    row = c.fetchone()
+    conn.close()
+
+    return jsonify({
+        'active_kcal': row[0] if row else 0,
+        'updated_at': row[1] if row else None
     })
 
 if __name__ == '__main__':

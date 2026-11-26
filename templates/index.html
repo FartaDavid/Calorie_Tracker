@@ -332,6 +332,9 @@
                     <span id="calories-remaining-badge" class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
                         {{ daily_goal }} kcal left
                     </span>
+                    <p id="health-burned-badge" class="hidden text-[11px] font-semibold text-orange-500 mt-1.5">
+                        🔥 +<span id="health-burned-val">0</span> kcal burned (Apple Health)
+                    </p>
                 </div>
 
                 <div class="w-full bg-gray-200 h-2.5 rounded-full overflow-hidden mb-4">
@@ -768,6 +771,37 @@
                     <p class="text-gray-400 text-sm text-center py-4">No weight entries yet.</p>
                 </div>
             </div>
+            <!-- Apple Health Sync Card -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h3 class="font-bold text-gray-700 flex items-center gap-1.5">
+                        <span>❤️</span> Apple Health Sync
+                    </h3>
+                    <button type="button" onclick="regenerateHealthToken()" class="text-xs text-indigo-600 font-semibold hover:underline">
+                        Regenerate Token
+                    </button>
+                </div>
+                <p class="text-xs text-gray-400 mb-3">Use these details in your iOS Shortcut to sync Active Calories automatically.</p>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="text-[11px] font-semibold text-gray-500 uppercase">Endpoint URL</label>
+                        <input type="text" id="health-endpoint-url" readonly
+                            class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-700 mt-1">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-semibold text-gray-500 uppercase">Your Sync Token</label>
+                        <div class="flex gap-2 mt-1">
+                            <input type="text" id="health-sync-token" readonly
+                                class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-700">
+                            <button type="button" onclick="copyHealthToken()"
+                                class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-700 transition shrink-0">
+                                Copy
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ==================== VIEW 4: APPEARANCE & THEME SETTINGS ==================== -->
@@ -1100,6 +1134,7 @@
                         document.getElementById('weight-date-input').value = isoToEU(selectedDate);
                         loadProfileDetails();
                         loadWeightHistory();
+                        loadHealthToken();
                     }
                 } else if (viewName === 'friends') {
                     dateNav.classList.remove('hidden');
@@ -2095,7 +2130,10 @@
             }
 
             async function loadMeals() {
-                const response = await fetch(`/api/meals?date=${encodeURIComponent(selectedDate)}`);
+                const [response] = await Promise.all([
+                    fetch(`/api/meals?date=${encodeURIComponent(selectedDate)}`),
+                    fetchActiveHealthCalories(selectedDate)
+                ]);
                 const userItems = await response.json();
 
                 const sectionsContainer = document.getElementById('meal-sections-container');
@@ -2112,13 +2150,26 @@
                     totalFib += item.fiber || 0;
                 });
 
+                const effectiveGoal = dailyGoal + activeBurnedKcal;
+                document.getElementById('goal-display-text').innerText = effectiveGoal;
+
+                const burnedBadge = document.getElementById('health-burned-badge');
+                if (burnedBadge) {
+                    if (activeBurnedKcal > 0) {
+                        document.getElementById('health-burned-val').innerText = activeBurnedKcal;
+                        burnedBadge.classList.remove('hidden');
+                    } else {
+                        burnedBadge.classList.add('hidden');
+                    }
+                }
+
                 totalElement.innerText = totalKcal;
                 document.getElementById('total-protein').innerText = totalP.toFixed(1);
                 document.getElementById('total-carbs').innerText = totalC.toFixed(1);
                 document.getElementById('total-fat').innerText = totalF.toFixed(1);
                 document.getElementById('total-fiber').innerText = totalFib.toFixed(1);
 
-                const diffKcal = dailyGoal - totalKcal;
+                const diffKcal = effectiveGoal - totalKcal;
                 if (diffKcal >= 0) {
                     remainingBadge.innerText = `${diffKcal} kcal left`;
                     remainingBadge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
@@ -2129,7 +2180,7 @@
                     progressBar.className = 'bg-red-500 h-full transition-all duration-300';
                 }
 
-                progressBar.style.width = `${Math.min((totalKcal / (dailyGoal || 1)) * 100, 100)}%`;
+                progressBar.style.width = `${Math.min((totalKcal / (effectiveGoal || 1)) * 100, 100)}%`;
                 document.getElementById('bar-protein').style.width = `${Math.min((totalP / (macroTargets.protein || 1)) * 100, 100)}%`;
                 document.getElementById('bar-carbs').style.width = `${Math.min((totalC / (macroTargets.carbs || 1)) * 100, 100)}%`;
                 document.getElementById('bar-fat').style.width = `${Math.min((totalF / (macroTargets.fat || 1)) * 100, 100)}%`;
@@ -2159,6 +2210,46 @@
                         ${itemsHtml}
                     </div>`;
                 }).join('');
+            }
+
+            let activeBurnedKcal = 0;
+
+            async function loadHealthToken() {
+                const urlInput = document.getElementById('health-endpoint-url');
+                const tokenInput = document.getElementById('health-sync-token');
+                if (!urlInput || !tokenInput) return;
+            
+                urlInput.value = `${window.location.origin}/api/sync_health`;
+                const res = await fetch('/api/health_token');
+                if (res.ok) {
+                    const data = await res.json();
+                    tokenInput.value = data.token;
+                }
+            }
+
+            async function regenerateHealthToken() {
+                if (!confirm('Generate a new token? Your old iOS Shortcut will stop working until updated.')) return;
+                const res = await fetch('/api/health_token', { method: 'POST' });
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('health-sync-token').value = data.token;
+                }
+            }
+
+            function copyHealthToken() {
+                const tokenInput = document.getElementById('health-sync-token');
+                navigator.clipboard.writeText(tokenInput.value);
+                alert('Token copied! Paste it in your iOS Shortcut.');
+            }
+
+            async function fetchActiveHealthCalories(dateStr) {
+                const res = await fetch(`/api/health_calories?date=${dateStr}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    activeBurnedKcal = data.active_kcal || 0;
+                } else {
+                    activeBurnedKcal = 0;
+                }
             }
 
             // Initialize UI
