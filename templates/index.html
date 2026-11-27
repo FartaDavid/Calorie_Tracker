@@ -123,6 +123,21 @@
             background-color: rgba(127, 29, 29, 0.35) !important;
         }
     </style>
+    {% if logged_in %}
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/appearance.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/views.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/food.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/meals.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/friends.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/health.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% else %}
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    {% endif %}
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans pb-12 transition-colors duration-200">
 
@@ -131,7 +146,7 @@
         {% if not logged_in %}
         <!-- LOGIN / REGISTER SCREEN -->
         <div class="flex justify-end mt-2">
-            <button type="button" id="login-theme-toggle" onclick="toggleLoginTheme()"
+            <button type="button" id="login-theme-toggle" onclick="app.toggleLoginTheme()"
                 class="text-xs bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-semibold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 shadow-2xs">
                 <span id="login-theme-icon">🌙</span>
                 <span id="login-theme-label">Dark Mode</span>
@@ -145,13 +160,13 @@
 
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
             <div class="flex bg-gray-100 p-1 rounded-xl mb-5">
-                <button id="tab-login" onclick="toggleAuthMode('login')" class="flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600">Sign In</button>
-                <button id="tab-register" onclick="toggleAuthMode('register')" class="flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600">Sign Up</button>
+                <button id="tab-login" onclick="app.toggleAuthMode('login')" class="flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600">Sign In</button>
+                <button id="tab-register" onclick="app.toggleAuthMode('register')" class="flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600">Sign Up</button>
             </div>
 
             <div id="auth-error" class="hidden bg-red-50 text-red-600 text-xs p-3 rounded-xl mb-4 font-medium"></div>
 
-            <form id="auth-form" onsubmit="submitAuth(event)" class="space-y-4">
+            <form id="auth-form" onsubmit="app.submitAuth(event)" class="space-y-4">
                 <div>
                     <label class="text-xs font-medium text-gray-600 ml-1">Username</label>
                     <input type="text" id="auth-username" placeholder="e.g. alex" required autocomplete="username"
@@ -177,73 +192,8 @@
         </div>
 
         <script>
-            let authMode = 'login';
-
-            function applyLoginThemeUI(mode) {
-                const isDark = mode === 'dark';
-                document.body.classList.toggle('dark-mode', isDark);
-                localStorage.setItem('tracker_theme_mode', mode);
-
-                const iconEl = document.getElementById('login-theme-icon');
-                const labelEl = document.getElementById('login-theme-label');
-                if (iconEl && labelEl) {
-                    iconEl.innerText = isDark ? '☀' : '🌙';
-                    labelEl.innerText = isDark ? 'Light Mode' : 'Dark Mode';
-                }
-            }
-
-            function toggleLoginTheme() {
-                const current = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
-                applyLoginThemeUI(current === 'dark' ? 'light' : 'dark');
-            }
-
-            (function initLoginTheme() {
-                const savedTheme = localStorage.getItem('tracker_theme_mode') || 'light';
-                applyLoginThemeUI(savedTheme);
-            })();
-
-            function toggleAuthMode(mode) {
-                authMode = mode;
-                const errorBox = document.getElementById('auth-error');
-                errorBox.classList.add('hidden');
-
-                if (mode === 'login') {
-                    document.getElementById('tab-login').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600';
-                    document.getElementById('tab-register').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600';
-                    document.getElementById('goal-field').classList.add('hidden');
-                    document.getElementById('auth-submit-btn').innerText = 'Sign In';
-                } else {
-                    document.getElementById('tab-register').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600';
-                    document.getElementById('tab-login').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600';
-                    document.getElementById('goal-field').classList.remove('hidden');
-                    document.getElementById('auth-submit-btn').innerText = 'Create Account';
-                }
-            }
-
-            async function submitAuth(event) {
-                event.preventDefault();
-                const username = document.getElementById('auth-username').value;
-                const password = document.getElementById('auth-password').value;
-                const daily_goal = document.getElementById('auth-goal').value;
-                const theme_mode = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
-                const errorBox = document.getElementById('auth-error');
-
-                const endpoint = authMode === 'login' ? '/api/login' : '/api/register';
-
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password, daily_goal, theme_mode })
-                });
-
-                const result = await response.json();
-                if (result.status === 'succes') {
-                    window.location.reload();
-                } else {
-                    errorBox.innerText = result.message || 'Authentication failed.';
-                    errorBox.classList.remove('hidden');
-                }
-            }
+            const app = new AuthPage();
+            app.init();
         </script>
 
         {% else %}
@@ -254,7 +204,7 @@
                 <p class="text-xs text-gray-500">Hi, <span class="font-semibold text-gray-700 capitalize">{{ username }}</span>!</p>
             </div>
             <div class="flex items-center space-x-2">
-                <button type="button" id="header-settings-btn" onclick="toggleSettingsView()"
+                <button type="button" id="header-settings-btn" onclick="app.views.toggleSettingsView()"
                     class="text-xs bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-2xs">
                     <span>⚙</span> Settings
                 </button>
@@ -266,16 +216,16 @@
 
         <!-- Main Tab Switcher Bar -->
         <nav class="flex bg-white p-1 rounded-2xl shadow-sm border border-gray-100 mb-4">
-            <button type="button" id="tab-btn-tracker" onclick="switchView('tracker')"
+            <button type="button" id="tab-btn-tracker" onclick="app.views.switchView('tracker')"
                 class="flex-1 py-2 text-xs font-bold rounded-xl transition bg-indigo-600 text-white shadow-xs">
                 Tracker
             </button>
-            <button type="button" id="tab-btn-friends" onclick="switchView('friends')"
+            <button type="button" id="tab-btn-friends" onclick="app.views.switchView('friends')"
                 class="flex-1 py-2 text-xs font-bold rounded-xl transition text-gray-600 hover:text-indigo-600 relative">
                 Friends
                 <span id="friends-incoming-dot" class="hidden inline-block w-2 h-2 rounded-full bg-rose-500 ml-1 align-middle"></span>
             </button>
-            <button type="button" id="tab-btn-profile" onclick="switchView('profile')"
+            <button type="button" id="tab-btn-profile" onclick="app.views.switchView('profile')"
                 class="flex-1 py-2 text-xs font-bold rounded-xl transition text-gray-600 hover:text-indigo-600">
                 Profile
             </button>
@@ -284,15 +234,15 @@
         <!-- SHARED DATE NAVIGATION BAR -->
         <div class="relative mb-4 select-none" id="date-nav-container">
             <div class="bg-white px-3 py-2 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-                <button type="button" onclick="changeDate(-1)" class="w-8 h-8 flex items-center justify-center rounded-xl text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">
+                <button type="button" onclick="app.dates.changeDate(-1)" class="w-8 h-8 flex items-center justify-center rounded-xl text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">
                     ‹
                 </button>
 
-                <button type="button" onclick="toggleCalendar()" class="flex items-center space-x-1.5 text-sm font-bold text-gray-800 px-3 py-1.5 rounded-xl hover:bg-indigo-50 hover:text-indigo-600 transition">
+                <button type="button" onclick="app.dates.toggleCalendar()" class="flex items-center space-x-1.5 text-sm font-bold text-gray-800 px-3 py-1.5 rounded-xl hover:bg-indigo-50 hover:text-indigo-600 transition">
                     <span id="date-display-label">Today</span>
                 </button>
 
-                <button type="button" id="next-day-btn" onclick="changeDate(1)" disabled
+                <button type="button" id="next-day-btn" onclick="app.dates.changeDate(1)" disabled
                     class="w-8 h-8 flex items-center justify-center rounded-xl text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-25 disabled:pointer-events-none font-bold text-base transition">
                     ›
                 </button>
@@ -301,9 +251,9 @@
             <!-- Interactive Calendar Dropdown -->
             <div id="calendar-popover" class="hidden absolute left-0 right-0 mt-2 bg-white border border-gray-200 rounded-2xl shadow-xl p-4 z-30">
                 <div class="flex items-center justify-between mb-3">
-                    <button type="button" onclick="changeCalendarMonth(-1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 font-bold">‹</button>
+                    <button type="button" onclick="app.dates.changeCalendarMonth(-1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 font-bold">‹</button>
                     <span id="calendar-month-title" class="text-sm font-bold text-gray-800"></span>
-                    <button type="button" id="cal-next-month-btn" onclick="changeCalendarMonth(1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-25 font-bold">›</button>
+                    <button type="button" id="cal-next-month-btn" onclick="app.dates.changeCalendarMonth(1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-25 font-bold">›</button>
                 </div>
 
                 <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-gray-400 uppercase mb-1">
@@ -314,7 +264,7 @@
 
                 <div class="mt-3 pt-2 border-t border-gray-100 flex justify-between items-center text-[11px] text-gray-400">
                     <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block"></span> Logged days</span>
-                    <button type="button" onclick="jumpToToday()" class="text-indigo-600 font-semibold hover:underline">Jump to Today</button>
+                    <button type="button" onclick="app.dates.jumpToToday()" class="text-indigo-600 font-semibold hover:underline">Jump to Today</button>
                 </div>
             </div>
         </div>
@@ -405,16 +355,16 @@
                     <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
                         Adding to: <span id="active-meal-label" class="capitalize">Breakfast</span>
                     </span>
-                    <button type="button" onclick="closeCommandBox()" class="text-xs text-gray-400 hover:text-gray-600 font-semibold px-2.5 py-1 rounded-lg hover:bg-gray-100">
+                    <button type="button" onclick="app.food.closeCommandBox()" class="text-xs text-gray-400 hover:text-gray-600 font-semibold px-2.5 py-1 rounded-lg hover:bg-gray-100">
                         Close ✕
                     </button>
                 </div>
 
                 <div class="relative flex items-center">
-                    <input type="text" id="food-name" placeholder="Type what you ate (e.g. milk, 2 eggs, banana)..." oninput="handleSearch()" autocomplete="off"
+                    <input type="text" id="food-name" placeholder="Type what you ate (e.g. milk, 2 eggs, banana)..." oninput="app.food.handleSearch()" autocomplete="off"
                         class="w-full pl-4 pr-20 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-sm transition">
                     <span id="loading-spinner" class="hidden absolute right-11 text-xs text-indigo-600 font-semibold animate-pulse pointer-events-none">AI...</span>
-                    <button type="button" id="clear-search-btn" onclick="clearSearchInput()" title="Clear search"
+                    <button type="button" id="clear-search-btn" onclick="app.food.clearSearchInput()" title="Clear search"
                         class="hidden absolute right-2 w-8 h-8 flex items-center justify-center rounded-xl bg-gray-200/80 hover:bg-gray-300 text-gray-600 hover:text-gray-800 text-sm font-bold transition">
                         ✕
                     </button>
@@ -455,11 +405,11 @@
                     </div>
 
                     <div id="unit-mode-switch" class="hidden flex bg-white/80 p-1 rounded-xl border border-indigo-100 mb-3 text-xs">
-                        <button type="button" id="mode-serving-btn" onclick="setMeasureMode('serving')" 
+                        <button type="button" id="mode-serving-btn" onclick="app.food.setMeasureMode('serving')" 
                             class="flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs">
                             By Serving
                         </button>
-                        <button type="button" id="mode-weight-btn" onclick="setMeasureMode('weight')" 
+                        <button type="button" id="mode-weight-btn" onclick="app.food.setMeasureMode('weight')" 
                             class="flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600">
                             Custom (<span id="weight-unit-label">g</span>)
                         </button>
@@ -468,18 +418,18 @@
                     <div class="flex items-center justify-between gap-3 pt-1">
                         <div id="serving-control" class="flex items-center bg-white border border-gray-200 rounded-xl px-2 py-1 shadow-xs select-none">
                             <span class="text-xs text-gray-400 mr-2 pl-1">Servings:</span>
-                            <button type="button" onclick="stepPreviewServings(-1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">−</button>
+                            <button type="button" onclick="app.food.stepPreviewServings(-1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">−</button>
                             <span id="preview-portions-display" class="w-9 text-center text-sm font-bold text-gray-800">1</span>
-                            <button type="button" onclick="stepPreviewServings(1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">+</button>
+                            <button type="button" onclick="app.food.stepPreviewServings(1)" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-base transition">+</button>
                         </div>
 
                         <div id="weight-control" class="hidden flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-xs">
-                            <input type="number" step="1" min="1" inputmode="numeric" id="custom-weight-input" value="100" oninput="updatePreviewTotals()"
+                            <input type="number" step="1" min="1" inputmode="numeric" id="custom-weight-input" value="100" oninput="app.food.updatePreviewTotals()"
                                 class="w-16 text-center text-sm font-bold text-gray-800 focus:outline-none">
                             <span id="custom-weight-suffix" class="text-xs font-semibold text-gray-500 ml-1">g</span>
                         </div>
 
-                        <button type="button" onclick="confirmAddFood()" class="flex-1 bg-indigo-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-indigo-700 transition text-sm shadow-sm">
+                        <button type="button" onclick="app.food.confirmAddFood()" class="flex-1 bg-indigo-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-indigo-700 transition text-sm shadow-sm">
                             Add to <span id="confirm-meal-btn-label" class="capitalize">Breakfast</span>
                         </button>
                     </div>
@@ -502,7 +452,7 @@
 
                 <div id="friend-msg" class="hidden text-xs p-2.5 rounded-xl mb-3 font-medium"></div>
 
-                <form onsubmit="submitAddFriend(event)" class="flex gap-2">
+                <form onsubmit="app.friends.submitAddFriend(event)" class="flex gap-2">
                     <input type="text" id="friend-username-input" placeholder="Enter friend's username..." required
                         class="flex-1 px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-sm">
                     <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition shadow-xs">
@@ -532,7 +482,7 @@
                         <p class="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">Friend's Progress</p>
                         <h3 id="friend-prog-title" class="text-lg font-extrabold text-gray-800 capitalize"></h3>
                     </div>
-                    <button type="button" onclick="closeFriendProgress()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold px-3 py-1.5 rounded-xl">
+                    <button type="button" onclick="app.friends.closeFriendProgress()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold px-3 py-1.5 rounded-xl">
                         Close ✕
                     </button>
                 </div>
@@ -645,7 +595,7 @@
                 <h3 class="font-bold text-gray-700 mb-3">Personal Details & Goal</h3>
                 <div id="profile-msg" class="hidden text-xs p-2.5 rounded-xl mb-3 font-medium"></div>
 
-                <form onsubmit="saveProfileSettings(event)" class="space-y-3">
+                <form onsubmit="app.profile.saveProfileSettings(event)" class="space-y-3">
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="text-xs text-gray-500 ml-1">Height (cm)</label>
@@ -655,7 +605,7 @@
                         <div>
                             <label class="text-xs text-gray-500 ml-1">Date of Birth</label>
                             <input type="text" id="profile-dob-input" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric"
-                                oninput="autoFormatDateInput(this)"
+                                oninput="DateUtils.autoFormatDateInput(this)"
                                 class="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm mt-1">
                         </div>
                     </div>
@@ -712,7 +662,7 @@
                         <button type="submit" class="flex-1 bg-indigo-600 text-white font-semibold py-2.5 rounded-xl hover:bg-indigo-700 transition text-sm shadow-sm">
                             Save Profile
                         </button>
-                        <button type="button" id="ai-rec-btn" onclick="getAICalorieRecommendation()"
+                        <button type="button" id="ai-rec-btn" onclick="app.profile.getAICalorieRecommendation()"
                             class="flex-1 bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold py-2.5 px-3 rounded-xl hover:bg-indigo-100 transition text-xs">
                             ✨ AI Calorie Advice
                         </button>
@@ -724,17 +674,17 @@
                     <p class="font-bold text-indigo-800 mb-1">Daily Calorie & Macro Targets</p>
                     <p id="ai-rec-advice" class="text-gray-600 leading-relaxed mb-3"></p>
                     <div class="grid grid-cols-3 gap-1.5 text-center">
-                        <button type="button" onclick="applyRecommendedGoal('loss')" class="bg-white hover:bg-emerald-50 border border-emerald-200 p-2 rounded-xl transition">
+                        <button type="button" onclick="app.profile.applyRecommendedGoal('loss')" class="bg-white hover:bg-emerald-50 border border-emerald-200 p-2 rounded-xl transition">
                             <p class="text-[10px] font-semibold text-emerald-600 leading-tight">Moderate Fat Loss</p>
                             <p class="font-extrabold text-gray-800 mt-1">~<span id="rec-loss-val">0</span> kcal</p>
                             <p id="rec-loss-macros" class="text-[9px] text-gray-400 mt-1"></p>
                         </button>
-                        <button type="button" onclick="applyRecommendedGoal('maint')" class="bg-white hover:bg-indigo-50 border border-indigo-200 p-2 rounded-xl transition">
+                        <button type="button" onclick="app.profile.applyRecommendedGoal('maint')" class="bg-white hover:bg-indigo-50 border border-indigo-200 p-2 rounded-xl transition">
                             <p class="text-[10px] font-semibold text-indigo-600 leading-tight">Weight Maintenance</p>
                             <p class="font-extrabold text-gray-800 mt-1">~<span id="rec-maint-val">0</span> kcal</p>
                             <p id="rec-maint-macros" class="text-[9px] text-gray-400 mt-1"></p>
                         </button>
-                        <button type="button" onclick="applyRecommendedGoal('gain')" class="bg-white hover:bg-amber-50 border border-amber-200 p-2 rounded-xl transition">
+                        <button type="button" onclick="app.profile.applyRecommendedGoal('gain')" class="bg-white hover:bg-amber-50 border border-amber-200 p-2 rounded-xl transition">
                             <p class="text-[10px] font-semibold text-amber-600 leading-tight">Lean Muscle Gain</p>
                             <p class="font-extrabold text-gray-800 mt-1">~<span id="rec-gain-val">0</span> kcal</p>
                             <p id="rec-gain-macros" class="text-[9px] text-gray-400 mt-1"></p>
@@ -749,12 +699,12 @@
                 <h3 class="font-bold text-gray-700 mb-3">Log Body Weight</h3>
                 <div id="weight-error" class="hidden bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium"></div>
 
-                <form onsubmit="saveWeightLog(event)" class="space-y-3">
+                <form onsubmit="app.weight.saveWeightLog(event)" class="space-y-3">
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="text-xs text-gray-500 ml-1">Date (DD/MM/YYYY)</label>
                             <input type="text" id="weight-date-input" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric" required
-                                oninput="autoFormatDateInput(this)"
+                                oninput="DateUtils.autoFormatDateInput(this)"
                                 class="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm mt-1 bg-gray-50">
                         </div>
                         <div>
@@ -783,7 +733,7 @@
                     <h3 class="font-bold text-gray-700 flex items-center gap-1.5">
                         <span>❤️</span> Apple Health Sync
                     </h3>
-                    <button type="button" onclick="regenerateHealthToken()" class="text-xs text-indigo-600 font-semibold hover:underline">
+                    <button type="button" onclick="app.health.regenerateHealthToken()" class="text-xs text-indigo-600 font-semibold hover:underline">
                         Regenerate Token
                     </button>
                 </div>
@@ -800,7 +750,7 @@
                         <div class="flex gap-2 mt-1">
                             <input type="text" id="health-sync-token" readonly
                                 class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-700">
-                            <button type="button" onclick="copyHealthToken()"
+                            <button type="button" onclick="app.health.copyHealthToken()"
                                 class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-700 transition shrink-0">
                                 Copy
                             </button>
@@ -818,7 +768,7 @@
                         <h3 class="font-bold text-gray-800 text-base">Appearance Settings</h3>
                         <p class="text-xs text-gray-400">Saved automatically to your account</p>
                     </div>
-                    <button type="button" onclick="closeSettingsView()"
+                    <button type="button" onclick="app.views.closeSettingsView()"
                         class="text-xs bg-indigo-50 text-indigo-600 font-semibold px-3 py-1.5 rounded-xl hover:bg-indigo-100 transition">
                         Done
                     </button>
@@ -828,11 +778,11 @@
                 <div class="mb-5">
                     <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Theme Mode</label>
                     <div class="grid grid-cols-2 gap-2.5">
-                        <button type="button" id="theme-light-btn" onclick="setThemeMode('light')"
+                        <button type="button" id="theme-light-btn" onclick="app.appearance.setThemeMode('light')"
                             class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
                             <span>☀</span> Light Mode
                         </button>
-                        <button type="button" id="theme-dark-btn" onclick="setThemeMode('dark')"
+                        <button type="button" id="theme-dark-btn" onclick="app.appearance.setThemeMode('dark')"
                             class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
                             <span>🌙</span> Dark Mode
                         </button>
@@ -843,29 +793,29 @@
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Accent Color</label>
-                        <button type="button" onclick="setAccentColor('#4f46e5')" class="text-[11px] text-indigo-600 font-semibold hover:underline">
+                        <button type="button" onclick="app.appearance.setAccentColor('#4f46e5')" class="text-[11px] text-indigo-600 font-semibold hover:underline">
                             Reset Default
                         </button>
                     </div>
 
                     <!-- Default Presets -->
                     <div class="grid grid-cols-6 gap-2 mb-4" id="accent-presets-grid">
-                        <button type="button" data-color="#4f46e5" onclick="setAccentColor('#4f46e5')" title="Indigo Blue (Default)"
+                        <button type="button" data-color="#4f46e5" onclick="app.appearance.setAccentColor('#4f46e5')" title="Indigo Blue (Default)"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #4f46e5;"></button>
-                        <button type="button" data-color="#059669" onclick="setAccentColor('#059669')" title="Emerald"
+                        <button type="button" data-color="#059669" onclick="app.appearance.setAccentColor('#059669')" title="Emerald"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #059669;"></button>
-                        <button type="button" data-color="#e11d48" onclick="setAccentColor('#e11d48')" title="Rose"
+                        <button type="button" data-color="#e11d48" onclick="app.appearance.setAccentColor('#e11d48')" title="Rose"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #e11d48;"></button>
-                        <button type="button" data-color="#d97706" onclick="setAccentColor('#d97706')" title="Amber"
+                        <button type="button" data-color="#d97706" onclick="app.appearance.setAccentColor('#d97706')" title="Amber"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #d97706;"></button>
-                        <button type="button" data-color="#7c3aed" onclick="setAccentColor('#7c3aed')" title="Violet"
+                        <button type="button" data-color="#7c3aed" onclick="app.appearance.setAccentColor('#7c3aed')" title="Violet"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #7c3aed;"></button>
-                        <button type="button" data-color="#0891b2" onclick="setAccentColor('#0891b2')" title="Cyan"
+                        <button type="button" data-color="#0891b2" onclick="app.appearance.setAccentColor('#0891b2')" title="Cyan"
                             class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
                             style="background-color: #0891b2;"></button>
                     </div>
@@ -876,7 +826,7 @@
                             <p class="text-xs font-bold text-gray-700">Custom Color</p>
                             <p id="custom-color-hex" class="text-[11px] text-gray-400 uppercase font-mono">#4F46E5</p>
                         </div>
-                        <input type="color" id="custom-accent-picker" value="#4f46e5" oninput="setAccentColor(this.value)"
+                        <input type="color" id="custom-accent-picker" value="#4f46e5" oninput="app.appearance.setAccentColor(this.value)"
                             class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent p-0">
                     </label>
                 </div>
@@ -884,1407 +834,18 @@
         </div>
 
         <script>
-            // ==================== ACCOUNT-SYNCED THEME & ACCENT ENGINE ====================
-            let currentThemeMode = "{{ theme_mode or 'light' }}";
-            let currentAccentColor = "{{ accent_color or '#4f46e5' }}";
-            let settingsSaveTimeout = null;
-
-            function hexToRgb(hex) {
-                const clean = hex.replace('#', '');
-                const num = parseInt(clean, 16);
-                return {
-                    r: (num >> 16) & 255,
-                    g: (num >> 8) & 255,
-                    b: num & 255
-                };
-            }
-
-            function darkenHex(hex, amount = 18) {
-                const { r, g, b } = hexToRgb(hex);
-                const nr = Math.max(0, r - amount);
-                const ng = Math.max(0, g - amount);
-                const nb = Math.max(0, b - amount);
-                return `#${[nr, ng, nb].map(v => v.toString(16).padStart(2, '0')).join('')}`;
-            }
-
-            function persistAccountSettings() {
-                clearTimeout(settingsSaveTimeout);
-                settingsSaveTimeout = setTimeout(() => {
-                    fetch('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            theme_mode: currentThemeMode,
-                            accent_color: currentAccentColor
-                        })
-                    }).catch(err => console.error('Failed to save appearance settings:', err));
-                }, 250);
-            }
-
-            function setAccentColor(hex, shouldPersist = true) {
-                if (!hex) hex = '#4f46e5';
-                currentAccentColor = hex;
-                const { r, g, b } = hexToRgb(hex);
-                const hoverHex = darkenHex(hex, 20);
-
-                document.documentElement.style.setProperty('--accent', hex);
-                document.documentElement.style.setProperty('--accent-hover', hoverHex);
-                document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.12)`);
-                document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.30)`);
-
-                localStorage.setItem('tracker_accent_color', hex);
-
-                const picker = document.getElementById('custom-accent-picker');
-                const hexLabel = document.getElementById('custom-color-hex');
-                if (picker) picker.value = hex;
-                if (hexLabel) hexLabel.innerText = hex.toUpperCase();
-
-                document.querySelectorAll('.accent-swatch').forEach(btn => {
-                    if (btn.dataset.color.toLowerCase() === hex.toLowerCase()) {
-                        btn.classList.add('ring-2', 'ring-offset-2', 'ring-gray-400', 'scale-105');
-                    } else {
-                        btn.classList.remove('ring-2', 'ring-offset-2', 'ring-gray-400', 'scale-105');
-                    }
-                });
-
-                if (shouldPersist) {
-                    persistAccountSettings();
-                }
-            }
-
-            function setThemeMode(mode, shouldPersist = true) {
-                currentThemeMode = mode === 'dark' ? 'dark' : 'light';
-                const isDark = currentThemeMode === 'dark';
-
-                document.body.classList.toggle('dark-mode', isDark);
-                localStorage.setItem('tracker_theme_mode', currentThemeMode);
-
-                const lightBtn = document.getElementById('theme-light-btn');
-                const darkBtn = document.getElementById('theme-dark-btn');
-                if (lightBtn && darkBtn) {
-                    if (isDark) {
-                        darkBtn.className = 'py-3 px-4 rounded-xl border-2 border-indigo-300 bg-indigo-50 text-indigo-600 font-bold text-sm flex items-center justify-center gap-2 transition';
-                        lightBtn.className = 'py-3 px-4 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition';
-                    } else {
-                        lightBtn.className = 'py-3 px-4 rounded-xl border-2 border-indigo-300 bg-indigo-50 text-indigo-600 font-bold text-sm flex items-center justify-center gap-2 transition';
-                        darkBtn.className = 'py-3 px-4 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition';
-                    }
-                }
-
-                if (shouldPersist) {
-                    persistAccountSettings();
-                }
-            }
-
-            // Apply saved account appearance immediately on page load
-            (function initAppearance() {
-                setThemeMode(currentThemeMode, false);
-                setAccentColor(currentAccentColor, false);
-            })();
-
-            // ==================== APP STATE & NAVIGATION ====================
-            let dailyGoal = {{ daily_goal }};
-            let macroTargets = {
-                protein: {{ macro_targets.protein }},
-                carbs: {{ macro_targets.carbs }},
-                fat: {{ macro_targets.fat }},
-                fiber: {{ macro_targets.fiber }}
-            };
-            let searchTimeout = null;
-            let friendMsgTimeout = null;
-            let selectedFood = null;
-            let currentPreviewPortions = 1;
-            let measureMode = 'serving';
-            let lastAIRecommendation = null;
-            let activeMealType = 'breakfast';
-            let currentActiveTab = 'tracker';
-            let lastMainTab = 'tracker';
-            let selectedFriendUsername = null;
-
-            const MEAL_CATEGORIES = [
-                { key: 'breakfast', label: 'Breakfast' },
-                { key: 'lunch', label: 'Lunch' },
-                { key: 'dinner', label: 'Dinner' },
-                { key: 'snack', label: 'Snack' }
-            ];
-
-            function toggleSettingsView() {
-                if (currentActiveTab === 'settings') {
-                    closeSettingsView();
-                } else {
-                    lastMainTab = currentActiveTab;
-                    switchView('settings');
-                }
-            }
-
-            function closeSettingsView() {
-                switchView(lastMainTab || 'tracker');
-            }
-
-            function openCommandBox(mealType) {
-                activeMealType = mealType;
-                const labelObj = MEAL_CATEGORIES.find(m => m.key === mealType);
-                const labelText = labelObj ? labelObj.label : mealType;
-
-                document.getElementById('active-meal-label').innerText = labelText;
-                document.getElementById('confirm-meal-btn-label').innerText = labelText;
-
-                const cmdBox = document.getElementById('food-command-box');
-                cmdBox.classList.remove('hidden');
-
-                const inputEl = document.getElementById('food-name');
-                inputEl.placeholder = `Search food for ${labelText.toLowerCase()} (e.g. eggs, oats, chicken)...`;
-                cmdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                setTimeout(() => inputEl.focus(), 100);
-            }
-
-            function closeCommandBox() {
-                resetSelection();
-                document.getElementById('food-command-box').classList.add('hidden');
-            }
-
-            function applyMacroTargetsToUI(targets) {
-                if (!targets) return;
-                macroTargets = targets;
-                document.getElementById('target-protein').innerText = targets.protein;
-                document.getElementById('target-carbs').innerText = targets.carbs;
-                document.getElementById('target-fat').innerText = targets.fat;
-                document.getElementById('target-fiber').innerText = targets.fiber;
-
-                document.getElementById('profile-macro-protein').innerText = targets.protein;
-                document.getElementById('profile-macro-carbs').innerText = targets.carbs;
-                document.getElementById('profile-macro-fat').innerText = targets.fat;
-                document.getElementById('profile-macro-fiber').innerText = targets.fiber;
-            }
-
-            // European Date Formatting Helpers
-            function isoToEU(isoStr) {
-                if (!isoStr || !isoStr.includes('-')) return isoStr || '';
-                const [y, m, d] = isoStr.split('-');
-                return `${d}/${m}/${y}`;
-            }
-
-            function euToISO(euStr) {
-                if (!euStr) return null;
-                const match = euStr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                if (!match) return null;
-                const day = match[1].padStart(2, '0');
-                const month = match[2].padStart(2, '0');
-                const year = match[3];
-                const dObj = new Date(Number(year), Number(month) - 1, Number(day));
-                if (dObj.getFullYear() !== Number(year) || dObj.getMonth() !== Number(month) - 1 || dObj.getDate() !== Number(day)) {
-                    return null;
-                }
-                return `${year}-${month}-${day}`;
-            }
-
-            function autoFormatDateInput(inputEl) {
-                let digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
-                if (digits.length >= 5) {
-                    inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-                } else if (digits.length >= 3) {
-                    inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2)}`;
-                } else {
-                    inputEl.value = digits;
-                }
-            }
-
-            function getLocalISODate(offsetDays = 0) {
-                const d = new Date();
-                d.setDate(d.getDate() + offsetDays);
-                const year = d.getFullYear();
-                const month = String(d.getMonth() + 1).padStart(2, '0');
-                const day = String(d.getDate()).padStart(2, '0');
-                return `${year}-${month}-${day}`;
-            }
-
-            const todayStr = getLocalISODate(0);
-            let selectedDate = todayStr;
-            let calendarViewYear = new Date().getFullYear();
-            let calendarViewMonth = new Date().getMonth();
-            let loggedDatesSet = new Set();
-
-            // Switch between Tracker, Friends, Profile, and Settings
-            function switchView(viewName) {
-                currentActiveTab = viewName;
-                const allViews = ['tracker', 'friends', 'profile', 'settings'];
-                allViews.forEach(v => {
-                    const viewEl = document.getElementById(`${v}-view`);
-                    if (viewEl) {
-                        if (v === viewName) viewEl.classList.remove('hidden');
-                        else viewEl.classList.add('hidden');
-                    }
-                });
-
-                const mainTabs = ['tracker', 'friends', 'profile'];
-                mainTabs.forEach(t => {
-                    const btnEl = document.getElementById(`tab-btn-${t}`);
-                    if (t === viewName) {
-                        btnEl.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition bg-indigo-600 text-white shadow-xs';
-                    } else {
-                        btnEl.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition text-gray-600 hover:text-indigo-600 relative';
-                    }
-                });
-
-                const settingsBtn = document.getElementById('header-settings-btn');
-                if (viewName === 'settings') {
-                    settingsBtn.className = 'text-xs bg-indigo-600 text-white border border-indigo-200 font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-xs';
-                } else {
-                    settingsBtn.className = 'text-xs bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-2xs';
-                }
-
-                const dateNav = document.getElementById('date-nav-container');
-                if (viewName === 'profile' || viewName === 'settings') {
-                    dateNav.classList.add('hidden');
-                    if (viewName === 'profile') {
-                        document.getElementById('weight-date-input').value = isoToEU(selectedDate);
-                        loadProfileDetails();
-                        loadWeightHistory();
-                        loadHealthToken();
-                    }
-                } else if (viewName === 'friends') {
-                    dateNav.classList.remove('hidden');
-                    loadFriendsList();
-                    if (selectedFriendUsername) {
-                        viewFriendProgress(selectedFriendUsername);
-                    }
-                } else {
-                    dateNav.classList.remove('hidden');
-                    loadMeals();
-                }
-            }
-
-            // ==================== FRIENDS LOGIC ====================
-            async function loadFriendsList() {
-                const res = await fetch(`/api/friends?date=${encodeURIComponent(selectedDate)}`);
-                if (!res.ok) return;
-                const data = await res.json();
-
-                const dot = document.getElementById('friends-incoming-dot');
-                if (data.incoming && data.incoming.length > 0) {
-                    dot.classList.remove('hidden');
-                } else {
-                    dot.classList.add('hidden');
-                }
-
-                const incomingCard = document.getElementById('incoming-friends-card');
-                const incomingList = document.getElementById('incoming-friends-list');
-                if (data.incoming && data.incoming.length > 0) {
-                    incomingCard.classList.remove('hidden');
-                    incomingList.innerHTML = data.incoming.map(uname => `
-                        <div class="flex items-center justify-between bg-indigo-50/60 px-3.5 py-2.5 rounded-xl border border-indigo-100">
-                            <div class="flex items-center space-x-2.5">
-                                <div class="w-8 h-8 rounded-full bg-indigo-200 text-indigo-800 font-bold text-xs flex items-center justify-center uppercase">
-                                    ${uname[0]}
-                                </div>
-                                <span class="text-sm font-bold text-gray-800 capitalize">${uname}</span>
-                            </div>
-                            <button type="button" onclick="quickAddBack('${uname}')"
-                                class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-1.5 rounded-lg transition">
-                                Add Back
-                            </button>
-                        </div>
-                    `).join('');
-                } else {
-                    incomingCard.classList.add('hidden');
-                }
-
-                const mutualList = document.getElementById('mutual-friends-list');
-                if (!data.mutual || data.mutual.length === 0) {
-                    mutualList.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">No mutual friends yet. Add someone by username above!</p>';
-                } else {
-                    mutualList.innerHTML = data.mutual.map(f => {
-                        const isSelected = selectedFriendUsername === f.username;
-                        return `
-                        <div class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer hover:border-indigo-200 ${isSelected ? 'bg-indigo-50/70 border-indigo-300' : 'bg-gray-50 border-gray-100'}">
-                            <div onclick="viewFriendProgress('${f.username}')" class="flex items-center space-x-3 flex-1 min-w-0">
-                                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-extrabold text-sm flex items-center justify-center uppercase shrink-0">
-                                    ${f.username[0]}
-                                </div>
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold text-gray-800 capitalize truncate">${f.username}</p>
-                                    <p class="text-xs text-indigo-600 font-semibold">${f.calories} / ${f.daily_goal} kcal</p>
-                                </div>
-                            </div>
-                            <button type="button" onclick="removeFriend('${f.username}')" title="Remove friend"
-                                class="text-red-400 hover:text-red-600 text-xs font-bold px-2 py-1.5 shrink-0">
-                                ✕
-                            </button>
-                        </div>`;
-                    }).join('');
-                }
-
-                const outgoingCard = document.getElementById('outgoing-friends-card');
-                const outgoingList = document.getElementById('outgoing-friends-list');
-                if (data.outgoing && data.outgoing.length > 0) {
-                    outgoingCard.classList.remove('hidden');
-                    outgoingList.innerHTML = data.outgoing.map(uname => `
-                        <div class="flex items-center justify-between bg-gray-50 px-3.5 py-2 rounded-xl border border-gray-100">
-                            <span class="text-xs font-semibold text-gray-700 capitalize">${uname}</span>
-                            <div class="flex items-center space-x-2">
-                                <span class="text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full font-semibold">Pending</span>
-                                <button type="button" onclick="removeFriend('${uname}')" class="text-gray-400 hover:text-red-500 text-xs font-bold px-1">✕</button>
-                            </div>
-                        </div>
-                    `).join('');
-                } else {
-                    outgoingCard.classList.add('hidden');
-                }
-            }
-
-            async function submitAddFriend(event) {
-                event.preventDefault();
-                const inputEl = document.getElementById('friend-username-input');
-                const uname = inputEl.value.trim();
-                if (!uname) return;
-
-                await sendFriendRequest(uname);
-                inputEl.value = '';
-            }
-
-            async function quickAddBack(uname) {
-                await sendFriendRequest(uname);
-            }
-
-            async function sendFriendRequest(uname) {
-                const msgBox = document.getElementById('friend-msg');
-                clearTimeout(friendMsgTimeout);
-                msgBox.classList.add('hidden');
-
-                const res = await fetch('/api/friends/add', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username: uname })
-                });
-                const result = await res.json();
-
-                if (result.status === 'succes') {
-                    msgBox.innerText = result.message;
-                    msgBox.className = 'bg-emerald-50 text-emerald-700 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                    friendMsgTimeout = setTimeout(() => {
-                        msgBox.classList.add('hidden');
-                    }, 3500);
-
-                    await loadFriendsList();
-                    if (result.mutual) {
-                        viewFriendProgress(uname.toLowerCase());
-                    }
-                } else {
-                    msgBox.innerText = result.message || 'Could not add friend.';
-                    msgBox.className = 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                    friendMsgTimeout = setTimeout(() => {
-                        msgBox.classList.add('hidden');
-                    }, 4000);
-                }
-            }
-
-            async function removeFriend(uname) {
-                await fetch('/api/friends/remove', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username: uname })
-                });
-                if (selectedFriendUsername === uname) {
-                    closeFriendProgress();
-                }
-                loadFriendsList();
-            }
-
-            async function viewFriendProgress(friendUsername) {
-                selectedFriendUsername = friendUsername;
-                const panel = document.getElementById('friend-progress-panel');
-
-                const res = await fetch(`/api/friends/progress/${encodeURIComponent(friendUsername)}?date=${encodeURIComponent(selectedDate)}`);
-                if (!res.ok) {
-                    closeFriendProgress();
-                    return;
-                }
-                const data = await res.json();
-
-                document.getElementById('friend-prog-title').innerText = `${data.username}'s Progress`;
-                document.getElementById('friend-goal-kcal').innerText = data.daily_goal;
-
-                let totalKcal = 0, totalP = 0, totalC = 0, totalF = 0, totalFib = 0;
-                data.meals.forEach(m => {
-                    totalKcal += m.calories;
-                    totalP += m.protein || 0;
-                    totalC += m.carbs || 0;
-                    totalF += m.fat || 0;
-                    totalFib += m.fiber || 0;
-                });
-
-                document.getElementById('friend-total-kcal').innerText = totalKcal;
-                const diff = data.daily_goal - totalKcal;
-                const badge = document.getElementById('friend-kcal-badge');
-                const bar = document.getElementById('friend-progress-bar');
-
-                if (diff >= 0) {
-                    badge.innerText = `${diff} kcal left`;
-                    badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
-                    bar.className = 'bg-indigo-600 h-full transition-all duration-300';
-                } else {
-                    badge.innerText = `${Math.abs(diff)} kcal over`;
-                    badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-red-50 text-red-600';
-                    bar.className = 'bg-red-500 h-full transition-all duration-300';
-                }
-                bar.style.width = `${Math.min((totalKcal / (data.daily_goal || 1)) * 100, 100)}%`;
-
-                const mt = data.macro_targets;
-                document.getElementById('friend-p-val').innerText = totalP.toFixed(1);
-                document.getElementById('friend-p-target').innerText = mt.protein;
-                document.getElementById('friend-p-bar').style.width = `${Math.min((totalP / (mt.protein || 1)) * 100, 100)}%`;
-
-                document.getElementById('friend-c-val').innerText = totalC.toFixed(1);
-                document.getElementById('friend-c-target').innerText = mt.carbs;
-                document.getElementById('friend-c-bar').style.width = `${Math.min((totalC / (mt.carbs || 1)) * 100, 100)}%`;
-
-                document.getElementById('friend-f-val').innerText = totalF.toFixed(1);
-                document.getElementById('friend-f-target').innerText = mt.fat;
-                document.getElementById('friend-f-bar').style.width = `${Math.min((totalF / (mt.fat || 1)) * 100, 100)}%`;
-
-                document.getElementById('friend-fib-val').innerText = totalFib.toFixed(1);
-                document.getElementById('friend-fib-target').innerText = mt.fiber;
-                document.getElementById('friend-fib-bar').style.width = `${Math.min((totalFib / (mt.fiber || 1)) * 100, 100)}%`;
-
-                const sectionsEl = document.getElementById('friend-meals-sections');
-                sectionsEl.innerHTML = MEAL_CATEGORIES.map(cat => {
-                    const items = data.meals.filter(m => m.meal_type === cat.key);
-                    const catKcal = items.reduce((s, it) => s + it.calories, 0);
-                    const itemsHtml = items.length > 0
-                        ? `<div class="space-y-1.5 mt-2 pt-2 border-t border-gray-200/70">
-                            ${items.map(it => `
-                                <div class="flex justify-between items-center bg-white px-2.5 py-2 rounded-lg border border-gray-100 text-xs">
-                                    <span class="font-medium text-gray-800 truncate pr-2">${it.name}</span>
-                                    <span class="font-bold text-indigo-600 shrink-0">${it.calories} kcal</span>
-                                </div>
-                            `).join('')}
-                           </div>`
-                        : '';
-
-                    return `
-                    <div class="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                        <div class="flex justify-between items-center">
-                            <span class="font-bold text-xs text-gray-700">${cat.label}</span>
-                            <span class="text-xs font-semibold text-gray-500">${catKcal} kcal</span>
-                        </div>
-                        ${itemsHtml}
-                    </div>`;
-                }).join('');
-
-                panel.classList.remove('hidden');
-                loadFriendsList();
-                panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-
-            function closeFriendProgress() {
-                selectedFriendUsername = null;
-                document.getElementById('friend-progress-panel').classList.add('hidden');
-                loadFriendsList();
-            }
-
-            // ==================== PROFILE & WEIGHT LOGIC ====================
-            async function loadProfileDetails() {
-                const res = await fetch('/api/profile');
-                const prof = await res.json();
-
-                if (prof.daily_goal) {
-                    dailyGoal = prof.daily_goal;
-                    document.getElementById('profile-goal-input').value = prof.daily_goal;
-                    document.getElementById('goal-display-text').innerText = prof.daily_goal;
-                }
-                if (prof.macro_targets) {
-                    applyMacroTargetsToUI(prof.macro_targets);
-                }
-                if (prof.height_cm) {
-                    document.getElementById('profile-height-input').value = prof.height_cm;
-                    document.getElementById('profile-height-badge').innerText = prof.height_cm;
-                } else {
-                    document.getElementById('profile-height-badge').innerText = '--';
-                }
-                if (prof.birth_date) {
-                    document.getElementById('profile-dob-input').value = isoToEU(prof.birth_date);
-                }
-                if (prof.age !== null && prof.age !== undefined) {
-                    document.getElementById('profile-age-subtitle').innerText = `${prof.age} years old • Born ${isoToEU(prof.birth_date)}`;
-                } else {
-                    document.getElementById('profile-age-subtitle').innerText = 'Complete your profile details below';
-                }
-                if (prof.gender) {
-                    document.getElementById('profile-gender-input').value = prof.gender;
-                }
-                if (prof.activity_level) {
-                    document.getElementById('profile-activity-input').value = prof.activity_level;
-                }
-            }
-
-            async function saveProfileSettings(event) {
-                event.preventDefault();
-                const msgBox = document.getElementById('profile-msg');
-                msgBox.classList.add('hidden');
-
-                const dobEU = document.getElementById('profile-dob-input').value.trim();
-                let dobISO = '';
-                if (dobEU) {
-                    dobISO = euToISO(dobEU);
-                    if (!dobISO || dobISO > todayStr) {
-                        msgBox.innerText = 'Please enter a valid birth date in DD/MM/YYYY format.';
-                        msgBox.className = 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                        msgBox.classList.remove('hidden');
-                        return;
-                    }
-                }
-
-                const payload = {
-                    height_cm: document.getElementById('profile-height-input').value,
-                    birth_date: dobISO,
-                    gender: document.getElementById('profile-gender-input').value,
-                    activity_level: document.getElementById('profile-activity-input').value,
-                    daily_goal: parseInt(document.getElementById('profile-goal-input').value)
-                };
-
-                const res = await fetch('/api/profile', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await res.json();
-
-                if (result.status === 'succes') {
-                    dailyGoal = result.daily_goal;
-                    document.getElementById('goal-display-text').innerText = dailyGoal;
-                    if (result.macro_targets) {
-                        applyMacroTargetsToUI(result.macro_targets);
-                    }
-                    msgBox.innerText = 'Profile, calorie goal & macro targets updated!';
-                    msgBox.className = 'bg-emerald-50 text-emerald-700 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                    loadProfileDetails();
-                } else {
-                    msgBox.innerText = result.message || 'Could not save profile.';
-                    msgBox.className = 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                }
-            }
-
-            async function getAICalorieRecommendation() {
-                const btn = document.getElementById('ai-rec-btn');
-                const msgBox = document.getElementById('profile-msg');
-                const recBox = document.getElementById('ai-rec-box');
-                msgBox.classList.add('hidden');
-
-                const dobEU = document.getElementById('profile-dob-input').value.trim();
-                const dobISO = dobEU ? euToISO(dobEU) : '';
-                if (dobEU && (!dobISO || dobISO > todayStr)) {
-                    msgBox.innerText = 'Please enter a valid birth date (DD/MM/YYYY) first.';
-                    msgBox.className = 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                    return;
-                }
-
-                await fetch('/api/profile', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        height_cm: document.getElementById('profile-height-input').value,
-                        birth_date: dobISO || '',
-                        gender: document.getElementById('profile-gender-input').value,
-                        activity_level: document.getElementById('profile-activity-input').value,
-                        daily_goal: parseInt(document.getElementById('profile-goal-input').value) || dailyGoal
-                    })
-                });
-                await loadProfileDetails();
-
-                btn.disabled = true;
-                btn.innerText = 'Calculating...';
-
-                try {
-                    const res = await fetch('/api/ai_calorie_recommendation', { method: 'POST' });
-                    const data = await res.json();
-                    btn.disabled = false;
-                    btn.innerText = '✨ AI Calorie Advice';
-
-                    if (data.status === 'succes') {
-                        lastAIRecommendation = data;
-                        document.getElementById('ai-rec-advice').innerText = data.advice;
-                        document.getElementById('rec-loss-val').innerText = data.weight_loss_kcal;
-                        document.getElementById('rec-maint-val').innerText = data.maintenance_kcal;
-                        document.getElementById('rec-gain-val').innerText = data.muscle_gain_kcal;
-
-                        if (data.macros_loss) {
-                            document.getElementById('rec-loss-macros').innerText = `P:${data.macros_loss.protein}g C:${data.macros_loss.carbs}g F:${data.macros_loss.fat}g`;
-                        }
-                        if (data.macros_maint) {
-                            document.getElementById('rec-maint-macros').innerText = `P:${data.macros_maint.protein}g C:${data.macros_maint.carbs}g F:${data.macros_maint.fat}g`;
-                        }
-                        if (data.macros_gain) {
-                            document.getElementById('rec-gain-macros').innerText = `P:${data.macros_gain.protein}g C:${data.macros_gain.carbs}g F:${data.macros_gain.fat}g`;
-                        }
-
-                        recBox.classList.remove('hidden');
-                    } else {
-                        msgBox.innerText = data.message;
-                        msgBox.className = 'bg-amber-50 text-amber-800 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                        msgBox.classList.remove('hidden');
-                    }
-                } catch (e) {
-                    btn.disabled = false;
-                    btn.innerText = '✨ AI Calorie Advice';
-                    msgBox.innerText = 'Error connecting to AI.';
-                    msgBox.className = 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium';
-                    msgBox.classList.remove('hidden');
-                }
-            }
-
-            function applyRecommendedGoal(type) {
-                if (!lastAIRecommendation) return;
-                let chosen = lastAIRecommendation.maintenance_kcal;
-                let chosenMacros = lastAIRecommendation.macros_maint;
-                if (type === 'loss') {
-                    chosen = lastAIRecommendation.weight_loss_kcal;
-                    chosenMacros = lastAIRecommendation.macros_loss;
-                } else if (type === 'gain') {
-                    chosen = lastAIRecommendation.muscle_gain_kcal;
-                    chosenMacros = lastAIRecommendation.macros_gain;
-                }
-                document.getElementById('profile-goal-input').value = chosen;
-                if (chosenMacros) {
-                    applyMacroTargetsToUI(chosenMacros);
-                }
-            }
-
-            async function loadWeightHistory() {
-                const res = await fetch('/api/weight');
-                const entries = await res.json();
-
-                const listEl = document.getElementById('weight-history-list');
-                const currentEl = document.getElementById('profile-current-weight');
-                const diffEl = document.getElementById('profile-weight-diff');
-
-                if (entries.length === 0) {
-                    currentEl.innerText = '--';
-                    diffEl.innerText = '--';
-                    diffEl.className = 'text-lg font-extrabold text-gray-800 mt-0.5';
-                    listEl.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">No weight entries yet.</p>';
-                    return;
-                }
-
-                const latest = entries[0].weight_kg;
-                const oldest = entries[entries.length - 1].weight_kg;
-                currentEl.innerText = latest.toFixed(1);
-
-                if (entries.length > 1) {
-                    const diff = +(latest - oldest).toFixed(1);
-                    const sign = diff > 0 ? '+' : '';
-                    diffEl.innerText = `${sign}${diff}`;
-                    diffEl.className = `text-lg font-extrabold mt-0.5 ${diff < 0 ? 'text-emerald-600' : (diff > 0 ? 'text-amber-600' : 'text-gray-800')}`;
-                } else {
-                    diffEl.innerText = '0.0';
-                    diffEl.className = 'text-lg font-extrabold text-gray-800 mt-0.5';
-                }
-
-                listEl.innerHTML = entries.map(item => {
-                    const formattedDate = item.date === todayStr ? 'Today' : isoToEU(item.date);
-
-                    return `
-                    <div class="flex justify-between items-center bg-gray-50 px-3.5 py-2.5 rounded-xl border border-gray-100">
-                        <div>
-                            <p class="text-sm font-bold text-gray-800">${item.weight_kg.toFixed(1)} kg</p>
-                            <p class="text-xs text-gray-400">${formattedDate}</p>
-                        </div>
-                        <button onclick="deleteWeightEntry(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-2 py-1">✕</button>
-                    </div>`;
-                }).join('');
-            }
-
-            async function saveWeightLog(event) {
-                event.preventDefault();
-                const dateEU = document.getElementById('weight-date-input').value;
-                const dateISO = euToISO(dateEU);
-                const weightVal = parseFloat(document.getElementById('weight-kg-input').value);
-                const errBox = document.getElementById('weight-error');
-                errBox.classList.add('hidden');
-
-                if (!dateISO || dateISO > todayStr) {
-                    errBox.innerText = 'Please enter a valid date in DD/MM/YYYY format (not in the future).';
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-
-                const res = await fetch('/api/weight', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ date: dateISO, weight_kg: weightVal })
-                });
-
-                const result = await res.json();
-                if (result.status === 'succes') {
-                    document.getElementById('weight-kg-input').value = '';
-                    if (result.macro_targets) {
-                        applyMacroTargetsToUI(result.macro_targets);
-                    }
-                    loadWeightHistory();
-                } else {
-                    errBox.innerText = result.message || 'Could not save weight.';
-                    errBox.classList.remove('hidden');
-                }
-            }
-
-            async function deleteWeightEntry(id) {
-                const res = await fetch(`/api/weight/${id}`, { method: 'DELETE' });
-                const result = await res.json();
-                if (result.macro_targets) {
-                    applyMacroTargetsToUI(result.macro_targets);
-                }
-                loadWeightHistory();
-            }
-
-            // ==================== CALENDAR & DATE LOGIC ====================
-            async function fetchLoggedDates() {
-                try {
-                    const res = await fetch('/api/logged_dates');
-                    const dates = await res.json();
-                    loggedDatesSet = new Set(dates);
-                } catch (e) {
-                    console.error("Failed to fetch logged dates", e);
-                }
-            }
-
-            function updateDateUI() {
-                const yesterdayStr = getLocalISODate(-1);
-                const labelEl = document.getElementById('date-display-label');
-                const summaryHeading = document.getElementById('summary-heading');
-                const listHeading = document.getElementById('list-heading');
-                const nextBtn = document.getElementById('next-day-btn');
-
-                nextBtn.disabled = (selectedDate >= todayStr);
-
-                const [y, m, d] = selectedDate.split('-').map(Number);
-                calendarViewYear = y;
-                calendarViewMonth = m - 1;
-
-                if (selectedDate === todayStr) {
-                    labelEl.innerText = 'Today';
-                    summaryHeading.innerText = "Today's Progress";
-                    listHeading.innerText = 'Consumed Today';
-                } else if (selectedDate === yesterdayStr) {
-                    labelEl.innerText = 'Yesterday';
-                    summaryHeading.innerText = "Yesterday's Progress";
-                    listHeading.innerText = 'Consumed Yesterday';
-                } else {
-                    const euFormatted = isoToEU(selectedDate);
-                    labelEl.innerText = euFormatted;
-                    summaryHeading.innerText = `${euFormatted} Progress`;
-                    listHeading.innerText = `Consumed on ${euFormatted}`;
-                }
-            }
-
-            async function toggleCalendar() {
-                const pop = document.getElementById('calendar-popover');
-                if (pop.classList.contains('hidden')) {
-                    await fetchLoggedDates();
-                    renderCalendar();
-                    pop.classList.remove('hidden');
-                } else {
-                    pop.classList.add('hidden');
-                }
-            }
-
-            function changeCalendarMonth(delta) {
-                calendarViewMonth += delta;
-                if (calendarViewMonth < 0) {
-                    calendarViewMonth = 11;
-                    calendarViewYear -= 1;
-                } else if (calendarViewMonth > 11) {
-                    calendarViewMonth = 0;
-                    calendarViewYear += 1;
-                }
-                renderCalendar();
-            }
-
-            function renderCalendar() {
-                const titleEl = document.getElementById('calendar-month-title');
-                const gridEl = document.getElementById('calendar-days-grid');
-                const nextMonthBtn = document.getElementById('cal-next-month-btn');
-
-                const now = new Date();
-                const isCurrentOrFutureMonth = (calendarViewYear > now.getFullYear()) ||
-                    (calendarViewYear === now.getFullYear() && calendarViewMonth >= now.getMonth());
-                nextMonthBtn.disabled = isCurrentOrFutureMonth;
-
-                const monthDate = new Date(calendarViewYear, calendarViewMonth, 1);
-                titleEl.innerText = monthDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-
-                let firstDayWeekday = monthDate.getDay() - 1;
-                if (firstDayWeekday < 0) firstDayWeekday = 6;
-
-                const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
-                let cellsHtml = '';
-
-                for (let i = 0; i < firstDayWeekday; i++) {
-                    cellsHtml += `<div></div>`;
-                }
-
-                for (let day = 1; day <= daysInMonth; day++) {
-                    const mStr = String(calendarViewMonth + 1).padStart(2, '0');
-                    const dStr = String(day).padStart(2, '0');
-                    const isoDate = `${calendarViewYear}-${mStr}-${dStr}`;
-
-                    const isFuture = isoDate > todayStr;
-                    const isSelected = isoDate === selectedDate;
-                    const isToday = isoDate === todayStr;
-                    const hasLogs = loggedDatesSet.has(isoDate);
-
-                    let btnClasses = 'relative h-9 rounded-xl flex flex-col items-center justify-center font-medium transition ';
-                    if (isFuture) {
-                        btnClasses += 'text-gray-300 cursor-not-allowed';
-                    } else if (isSelected) {
-                        btnClasses += 'bg-indigo-600 text-white font-bold shadow-xs';
-                    } else if (isToday) {
-                        btnClasses += 'bg-indigo-50 text-indigo-700 font-bold hover:bg-indigo-100';
-                    } else {
-                        btnClasses += 'text-gray-700 hover:bg-gray-100';
-                    }
-
-                    const dotHtml = hasLogs
-                        ? `<span class="w-1 h-1 rounded-full mt-0.5 ${isSelected ? 'bg-white' : 'bg-indigo-500'}"></span>`
-                        : `<span class="w-1 h-1 mt-0.5"></span>`;
-
-                    cellsHtml += `
-                        <button type="button" ${isFuture ? 'disabled' : `onclick="selectCalendarDate('${isoDate}')"`} class="${btnClasses}">
-                            <span>${day}</span>
-                            ${dotHtml}
-                        </button>`;
-                }
-
-                gridEl.innerHTML = cellsHtml;
-            }
-
-            function refreshActiveDateViews() {
-                updateDateUI();
-                if (currentActiveTab === 'friends') {
-                    loadFriendsList();
-                    if (selectedFriendUsername) {
-                        viewFriendProgress(selectedFriendUsername);
-                    }
-                } else {
-                    loadMeals();
-                }
-            }
-
-            function selectCalendarDate(isoDate) {
-                if (isoDate > todayStr) return;
-                selectedDate = isoDate;
-                document.getElementById('calendar-popover').classList.add('hidden');
-                refreshActiveDateViews();
-            }
-
-            function jumpToToday() {
-                selectCalendarDate(todayStr);
-            }
-
-            function changeDate(deltaDays) {
-                const [y, m, d] = selectedDate.split('-').map(Number);
-                const current = new Date(y, m - 1, d);
-                current.setDate(current.getDate() + deltaDays);
-
-                const year = current.getFullYear();
-                const month = String(current.getMonth() + 1).padStart(2, '0');
-                const day = String(current.getDate()).padStart(2, '0');
-                const nextStr = `${year}-${month}-${day}`;
-
-                if (nextStr > todayStr) return;
-                selectedDate = nextStr;
-                document.getElementById('calendar-popover').classList.add('hidden');
-                refreshActiveDateViews();
-            }
-
-            document.addEventListener('click', function(e) {
-                const dateNav = document.getElementById('date-nav-container');
-                if (dateNav && !dateNav.contains(e.target)) {
-                    document.getElementById('calendar-popover').classList.add('hidden');
+            const app = new TrackerApp({
+                themeMode: "{{ theme_mode or 'light' }}",
+                accentColor: "{{ accent_color or '#4f46e5' }}",
+                dailyGoal: {{ daily_goal }},
+                macroTargets: {
+                    protein: {{ macro_targets.protein }},
+                    carbs: {{ macro_targets.carbs }},
+                    fat: {{ macro_targets.fat }},
+                    fiber: {{ macro_targets.fiber }}
                 }
             });
-
-            // ==================== FOOD SEARCH & LOGGING LOGIC ====================
-            function extractWeightInfo(portionStr) {
-                const regex = /(~?\s*)(\d+(?:\.\d+)?)\s*(g|ml)\b/i;
-                const match = portionStr.match(regex);
-                if (match) {
-                    return {
-                        hasWeight: true,
-                        amount: parseFloat(match[2]),
-                        unit: match[3].toLowerCase()
-                    };
-                }
-                return { hasWeight: false, amount: 0, unit: 'g' };
-            }
-
-            function formatScaledPortion(basePortion, portions) {
-                const regex = /(~?\s*)(\d+(?:\.\d+)?)\s*(g|ml)\b/i;
-                const match = basePortion.match(regex);
-                let scaledText = basePortion;
-
-                if (match) {
-                    const prefix = match[1];
-                    const num = parseFloat(match[2]);
-                    const unit = match[3];
-                    const scaledVal = Math.round(num * portions);
-                    scaledText = basePortion.replace(regex, `${prefix}${scaledVal}${unit}`);
-                }
-
-                const cleanPortions = +portions.toFixed(2);
-                return cleanPortions === 1 ? scaledText : `${cleanPortions}x ${scaledText}`;
-            }
-
-            function clearSearchInput() {
-                clearTimeout(searchTimeout);
-                document.getElementById('loading-spinner').classList.add('hidden');
-                resetSelection();
-                document.getElementById('food-name').focus();
-            }
-
-            function handleSearch() {
-                clearTimeout(searchTimeout);
-                const query = document.getElementById('food-name').value.trim();
-                const box = document.getElementById('suggestions-box');
-                const clearBtn = document.getElementById('clear-search-btn');
-                const spinner = document.getElementById('loading-spinner');
-
-                if (query.length > 0) {
-                    clearBtn.classList.remove('hidden');
-                } else {
-                    clearBtn.classList.add('hidden');
-                    spinner.classList.add('hidden');
-                    resetSelection();
-                    return;
-                }
-
-                document.getElementById('preview-card').classList.add('hidden');
-                selectedFood = null;
-
-                if (query.length < 2) {
-                    box.classList.add('hidden');
-                    spinner.classList.add('hidden');
-                    return;
-                }
-
-                spinner.classList.remove('hidden');
-                searchTimeout = setTimeout(() => fetchFoodFromBackend(query), 550);
-            }
-
-            async function fetchFoodFromBackend(query) {
-                const box = document.getElementById('suggestions-box');
-                const spinner = document.getElementById('loading-spinner');
-                const clearBtn = document.getElementById('clear-search-btn');
-
-                try {
-                    const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-                    const validProducts = await response.json();
-                    spinner.classList.add('hidden');
-
-                    if (document.getElementById('food-name').value.trim().length > 0) {
-                        clearBtn.classList.remove('hidden');
-                    } else {
-                        return;
-                    }
-
-                    if (validProducts.length === 0) {
-                        box.innerHTML = `<div class="p-3 text-xs text-gray-500 text-center">No match found. Try describing it differently.</div>`;
-                        box.classList.remove('hidden');
-                        return;
-                    }
-
-                    box.innerHTML = validProducts.map(product => `
-                        <div onclick='selectFoodItem(${JSON.stringify(product)})' 
-                             class="px-4 py-3 hover:bg-indigo-50 cursor-pointer text-sm transition">
-                            <div class="flex justify-between items-center">
-                                <p class="font-semibold text-gray-800 pr-2">${product.name}</p>
-                                <span class="text-indigo-600 font-bold text-xs whitespace-nowrap bg-indigo-50 px-2 py-0.5 rounded-md">${product.kcal} kcal</span>
-                            </div>
-                            <div class="flex justify-between items-center mt-1 text-[11px] text-gray-400">
-                                <span>${product.portion}</span>
-                                <span>P: ${product.protein}g • C: ${product.carbs}g • F: ${product.fat}g • Fib: ${product.fiber}g</span>
-                            </div>
-                        </div>
-                    `).join('');
-
-                    box.classList.remove('hidden');
-                } catch (error) {
-                    spinner.classList.add('hidden');
-                    console.error("Server error:", error);
-                }
-            }
-
-            function selectFoodItem(product) {
-                const cleanPortion = product.portion.replace('⭐ ', '');
-                const weightInfo = extractWeightInfo(cleanPortion);
-
-                selectedFood = {
-                    name: product.name,
-                    portion: cleanPortion,
-                    kcal: product.kcal,
-                    protein: product.protein,
-                    fat: product.fat,
-                    carbs: product.carbs,
-                    fiber: product.fiber,
-                    weightInfo: weightInfo
-                };
-
-                currentPreviewPortions = 1;
-                document.getElementById('food-name').value = selectedFood.name;
-                document.getElementById('clear-search-btn').classList.remove('hidden');
-                document.getElementById('suggestions-box').classList.add('hidden');
-                document.getElementById('preview-name').innerText = selectedFood.name;
-
-                const modeSwitch = document.getElementById('unit-mode-switch');
-                if (weightInfo.hasWeight) {
-                    modeSwitch.classList.remove('hidden');
-                    document.getElementById('weight-unit-label').innerText = weightInfo.unit;
-                    document.getElementById('custom-weight-suffix').innerText = weightInfo.unit;
-                    document.getElementById('custom-weight-input').value = weightInfo.amount;
-                } else {
-                    modeSwitch.classList.add('hidden');
-                }
-
-                setMeasureMode('serving');
-                document.getElementById('preview-card').classList.remove('hidden');
-            }
-
-            function setMeasureMode(mode) {
-                measureMode = mode;
-                const servingBtn = document.getElementById('mode-serving-btn');
-                const weightBtn = document.getElementById('mode-weight-btn');
-                const servingCtrl = document.getElementById('serving-control');
-                const weightCtrl = document.getElementById('weight-control');
-
-                if (mode === 'serving') {
-                    servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
-                    weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
-                    servingCtrl.classList.remove('hidden');
-                    weightCtrl.classList.add('hidden');
-                } else {
-                    weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
-                    servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
-                    weightCtrl.classList.remove('hidden');
-                    servingCtrl.classList.add('hidden');
-                    document.getElementById('custom-weight-input').focus();
-                }
-                updatePreviewTotals();
-            }
-
-            function stepPreviewServings(delta) {
-                let next = +(currentPreviewPortions + delta).toFixed(1);
-                if (next < 1) next = 1;
-                currentPreviewPortions = next;
-                updatePreviewTotals();
-            }
-
-            function getEffectiveMultiplier() {
-                if (!selectedFood) return 1;
-                if (measureMode === 'weight' && selectedFood.weightInfo.hasWeight) {
-                    const enteredWeight = parseFloat(document.getElementById('custom-weight-input').value) || 0;
-                    return enteredWeight / selectedFood.weightInfo.amount;
-                }
-                return currentPreviewPortions;
-            }
-
-            function updatePreviewTotals() {
-                if (!selectedFood) return;
-                const multiplier = getEffectiveMultiplier();
-
-                document.getElementById('preview-portions-display').innerText = currentPreviewPortions;
-
-                if (measureMode === 'weight' && selectedFood.weightInfo.hasWeight) {
-                    const enteredWeight = parseFloat(document.getElementById('custom-weight-input').value) || 0;
-                    document.getElementById('preview-portion-label').innerText = `${enteredWeight}${selectedFood.weightInfo.unit} (base: ${selectedFood.portion})`;
-                } else {
-                    document.getElementById('preview-portion-label').innerText = formatScaledPortion(selectedFood.portion, currentPreviewPortions);
-                }
-
-                document.getElementById('preview-kcal').innerText = Math.round(selectedFood.kcal * multiplier);
-                document.getElementById('preview-protein').innerText = (selectedFood.protein * multiplier).toFixed(1);
-                document.getElementById('preview-carbs').innerText = (selectedFood.carbs * multiplier).toFixed(1);
-                document.getElementById('preview-fat').innerText = (selectedFood.fat * multiplier).toFixed(1);
-                document.getElementById('preview-fiber').innerText = (selectedFood.fiber * multiplier).toFixed(1);
-            }
-
-            function resetSelection() {
-                selectedFood = null;
-                currentPreviewPortions = 1;
-                measureMode = 'serving';
-                document.getElementById('food-name').value = '';
-                document.getElementById('suggestions-box').classList.add('hidden');
-                document.getElementById('preview-card').classList.add('hidden');
-                document.getElementById('clear-search-btn').classList.add('hidden');
-                document.getElementById('loading-spinner').classList.add('hidden');
-            }
-
-            document.addEventListener('click', function(e) {
-                const container = document.getElementById('food-command-box');
-                if (container && !container.contains(e.target)) {
-                    document.getElementById('suggestions-box').classList.add('hidden');
-                }
-            });
-
-            async function confirmAddFood() {
-                if (!selectedFood) return;
-                const multiplier = getEffectiveMultiplier();
-                if (multiplier <= 0) return;
-
-                const totalCalories = Math.round(selectedFood.kcal * multiplier);
-                const customWeightVal = (measureMode === 'weight' && selectedFood.weightInfo.hasWeight)
-                    ? (parseFloat(document.getElementById('custom-weight-input').value) || 0)
-                    : 0;
-
-                await fetch('/api/add', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        date: selectedDate,
-                        meal_type: activeMealType,
-                        food: selectedFood.name,
-                        calories: totalCalories,
-                        protein: parseFloat((selectedFood.protein * multiplier).toFixed(1)),
-                        fat: parseFloat((selectedFood.fat * multiplier).toFixed(1)),
-                        carbs: parseFloat((selectedFood.carbs * multiplier).toFixed(1)),
-                        fiber: parseFloat((selectedFood.fiber * multiplier).toFixed(1)),
-                        portions: +multiplier.toFixed(3),
-                        base_name: selectedFood.name,
-                        base_portion: selectedFood.portion,
-                        measure_mode: measureMode,
-                        custom_weight: customWeightVal,
-                        weight_unit: selectedFood.weightInfo.unit,
-                        unit_kcal: selectedFood.kcal,
-                        unit_protein: selectedFood.protein,
-                        unit_fat: selectedFood.fat,
-                        unit_carbs: selectedFood.carbs,
-                        unit_fiber: selectedFood.fiber
-                    })
-                });
-
-                closeCommandBox();
-                loadMeals();
-            }
-
-            async function updateMealPortions(id, newPortions) {
-                if (newPortions < 1) return;
-
-                await fetch(`/api/update_portions/${id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ portions: newPortions })
-                });
-                loadMeals();
-            }
-
-            async function updateMealWeight(id, newWeight) {
-                const parsed = parseFloat(newWeight);
-                if (isNaN(parsed) || parsed <= 0) return;
-
-                await fetch(`/api/update_portions/${id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ custom_weight: parsed })
-                });
-                loadMeals();
-            }
-
-            async function deleteFood(id) {
-                await fetch(`/api/delete/${id}`, { method: 'DELETE' });
-                loadMeals();
-            }
-
-            function renderSingleMealItem(item) {
-                let rightControl = '';
-                if (item.can_edit) {
-                    if (item.measure_mode === 'weight') {
-                        rightControl = `
-                        <div class="w-24 h-8 flex items-center justify-between bg-white border border-gray-200 rounded-lg px-2">
-                            <input type="number" step="1" min="1" inputmode="numeric" value="${item.custom_weight}" 
-                                onchange="updateMealWeight(${item.id}, this.value)"
-                                class="w-12 text-center text-xs font-bold text-gray-700 focus:outline-none">
-                            <span class="text-[11px] font-semibold text-gray-400">${item.weight_unit}</span>
-                        </div>`;
-                    } else {
-                        const pVal = Math.round(item.portions);
-                        rightControl = `
-                        <div class="w-24 h-8 flex items-center justify-between bg-white border border-gray-200 rounded-lg px-1.5 select-none">
-                            <button onclick="updateMealPortions(${item.id}, ${pVal - 1})" 
-                                ${pVal <= 1 ? 'disabled' : ''}
-                                class="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:text-indigo-600 disabled:opacity-30 font-bold text-xs">−</button>
-                            <span class="text-center text-xs font-bold text-gray-700">${pVal}</span>
-                            <button onclick="updateMealPortions(${item.id}, ${pVal + 1})" 
-                                class="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:text-indigo-600 font-bold text-xs">+</button>
-                        </div>`;
-                    }
-                }
-
-                return `
-                <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-gray-100">
-                    <div class="pr-2 flex-1 min-w-0">
-                        <p class="font-medium text-sm text-gray-800 truncate">${item.name}</p>
-                        <p class="text-xs text-indigo-600 font-semibold">${item.calories} kcal</p>
-                        <p class="text-[11px] text-gray-400 mt-0.5">P: ${item.protein}g • C: ${item.carbs}g • F: ${item.fat}g • Fib: ${item.fiber}g</p>
-                    </div>
-                    <div class="flex items-center space-x-2 shrink-0">
-                        ${rightControl}
-                        <button onclick="deleteFood(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-1.5 py-1">✕</button>
-                    </div>
-                </div>`;
-            }
-
-            async function loadMeals() {
-                const [response] = await Promise.all([
-                    fetch(`/api/meals?date=${encodeURIComponent(selectedDate)}`),
-                    fetchActiveHealthCalories(selectedDate)
-                ]);
-                const userItems = await response.json();
-
-                const sectionsContainer = document.getElementById('meal-sections-container');
-                const totalElement = document.getElementById('total-calories');
-                const remainingBadge = document.getElementById('calories-remaining-badge');
-                const progressBar = document.getElementById('progress-bar');
-                const burnedBar = document.getElementById('burned-progress-bar');
-
-                let totalKcal = 0, totalP = 0, totalC = 0, totalF = 0, totalFib = 0;
-                userItems.forEach(item => {
-                    totalKcal += item.calories;
-                    totalP += item.protein || 0;
-                    totalC += item.carbs || 0;
-                    totalF += item.fat || 0;
-                    totalFib += item.fiber || 0;
-                });
-
-                document.getElementById('goal-display-text').innerText = dailyGoal;
-
-                const burnedBadge = document.getElementById('health-burned-badge');
-                const combinedNote = document.getElementById('combined-kcal-note');
-                const progressSpacer = document.getElementById('progress-spacer');
-
-                if (activeBurnedKcal > 0) {
-                    document.getElementById('health-burned-val').innerText = activeBurnedKcal;
-                    burnedBadge.classList.remove('hidden');
-
-                    const netKcal = Math.max(0, totalKcal - activeBurnedKcal);
-                    document.getElementById('combined-kcal-val').innerText = netKcal;
-                    combinedNote.classList.remove('hidden');
-                    progressSpacer.classList.add('hidden');
-                } else {
-                    burnedBadge.classList.add('hidden');
-                    combinedNote.classList.add('hidden');
-                    progressSpacer.classList.remove('hidden');
-                }
-
-                totalElement.innerText = totalKcal;
-                document.getElementById('total-protein').innerText = totalP.toFixed(1);
-                document.getElementById('total-carbs').innerText = totalC.toFixed(1);
-                document.getElementById('total-fat').innerText = totalF.toFixed(1);
-                document.getElementById('total-fiber').innerText = totalFib.toFixed(1);
-
-                const netFoodKcal = Math.max(0, totalKcal - activeBurnedKcal);
-                const rawDiff = dailyGoal - totalKcal;
-                const netDiff = dailyGoal - netFoodKcal;
-
-                if (netDiff >= 0) {
-                    if (rawDiff >= 0) {
-                        remainingBadge.innerText = `${rawDiff} kcal left`;
-                    } else {
-                        remainingBadge.innerText = `In target (${netDiff} burned kcal left)`;
-                    }
-                    remainingBadge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
-                    progressBar.className = 'bg-indigo-600 h-full transition-all duration-300';
-                } else {
-                    remainingBadge.innerText = `${Math.abs(netDiff)} kcal over`;
-                    remainingBadge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-red-50 text-red-600';
-                    progressBar.className = 'bg-red-500 h-full transition-all duration-300';
-                }
-
-                const safeGoal = dailyGoal || 1;
-                const totalFoodPct = Math.min((totalKcal / safeGoal) * 100, 100);
-                const netFoodPct = Math.min((netFoodKcal / safeGoal) * 100, totalFoodPct);
-                const burnedPct = Math.max(0, totalFoodPct - netFoodPct);
-
-                progressBar.style.width = `${netFoodPct}%`;
-                if (burnedBar) {
-                    burnedBar.style.width = `${burnedPct}%`;
-                }
-                document.getElementById('bar-protein').style.width = `${Math.min((totalP / (macroTargets.protein || 1)) * 100, 100)}%`;
-                document.getElementById('bar-carbs').style.width = `${Math.min((totalC / (macroTargets.carbs || 1)) * 100, 100)}%`;
-                document.getElementById('bar-fat').style.width = `${Math.min((totalF / (macroTargets.fat || 1)) * 100, 100)}%`;
-                document.getElementById('bar-fiber').style.width = `${Math.min((totalFib / (macroTargets.fiber || 1)) * 100, 100)}%`;
-
-                sectionsContainer.innerHTML = MEAL_CATEGORIES.map(cat => {
-                    const catItems = userItems.filter(it => (it.meal_type || 'breakfast') === cat.key);
-                    const catKcal = catItems.reduce((sum, it) => sum + it.calories, 0);
-
-                    const itemsHtml = catItems.length > 0
-                        ? `<div class="space-y-2 mt-2.5 pt-2.5 border-t border-gray-200/70">${catItems.map(renderSingleMealItem).join('')}</div>`
-                        : '';
-
-                    return `
-                    <div class="bg-gray-50/90 p-3.5 rounded-2xl border border-gray-100">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h4 class="font-bold text-sm text-gray-800">${cat.label}</h4>
-                                <p class="text-[11px] text-gray-400 font-medium">${catKcal} kcal</p>
-                            </div>
-                            <button type="button" onclick="openCommandBox('${cat.key}')"
-                                title="Add food to ${cat.label}"
-                                class="w-8 h-8 flex items-center justify-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg shadow-xs transition">
-                                +
-                            </button>
-                        </div>
-                        ${itemsHtml}
-                    </div>`;
-                }).join('');
-            }
-
-            let activeBurnedKcal = 0;
-
-            async function loadHealthToken() {
-                const urlInput = document.getElementById('health-endpoint-url');
-                const tokenInput = document.getElementById('health-sync-token');
-                if (!urlInput || !tokenInput) return;
-            
-                urlInput.value = `${window.location.origin}/api/sync_health`;
-                const res = await fetch('/api/health_token');
-                if (res.ok) {
-                    const data = await res.json();
-                    tokenInput.value = data.token;
-                }
-            }
-
-            async function regenerateHealthToken() {
-                if (!confirm('Generate a new token? Your old iOS Shortcut will stop working until updated.')) return;
-                const res = await fetch('/api/health_token', { method: 'POST' });
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('health-sync-token').value = data.token;
-                }
-            }
-
-            function copyHealthToken() {
-                const tokenInput = document.getElementById('health-sync-token');
-                navigator.clipboard.writeText(tokenInput.value);
-                alert('Token copied! Paste it in your iOS Shortcut.');
-            }
-
-            async function fetchActiveHealthCalories(dateStr) {
-                const res = await fetch(`/api/health_calories?date=${dateStr}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    activeBurnedKcal = data.active_kcal || 0;
-                } else {
-                    activeBurnedKcal = 0;
-                }
-            }
-
-            // Initialize UI
-            updateDateUI();
-            loadMeals();
-            loadFriendsList();
+            app.init();
         </script>
         {% endif %}
 

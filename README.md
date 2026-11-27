@@ -33,22 +33,33 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
 * **Backend:** Python 3, Flask 3.1, Werkzeug, Python-Dotenv
 * **Database:** SQLite (`sqlite3`) with automatic schema initialization and column migrations
 * **AI & Structured Outputs:** Google GenAI SDK (`google-genai`, `gemini-3.5-flash-lite`), Pydantic
-* **Frontend:** HTML5 (Jinja2 templates), Tailwind CSS (CDN), Vanilla JavaScript (Fetch API)
+* **Frontend:** HTML5 (Jinja2 templates), Tailwind CSS (CDN), Vanilla JavaScript classes (Fetch API)
 
 ---
 
 ## Project Structure
 
 ```text
-├── app.py                 # Flask application, SQLite models/migrations, and REST API endpoints
+├── app.py                     # Entry point: CalorieTrackerApp wires config, database, AI service and controllers
+├── backend/
+│   ├── config.py              # Config class (paths, defaults, constants)
+│   ├── models.py              # MealEntry dataclass + MealPresenter (DB rows -> JSON)
+│   ├── database/
+│   │   ├── connection.py      # Database (connections, schema creation, migrations) + DatabaseSession
+│   │   └── repositories.py    # One repository class per table (users, meals, foods, weights, friends, health)
+│   ├── services/
+│   │   ├── nutrition.py       # NutritionCalculator (macro targets, age, BMR/TDEE, portion scaling)
+│   │   └── ai_service.py      # GeminiService, Pydantic schemas and prompt templates
+│   └── controllers/           # One route controller per feature (auth, meals, weight, profile, friends, health, ...)
 ├── templates/
-│   └── index.html         # Single-page UI (Auth, Tracker, Friends, Profile, Appearance Settings)
+│   └── index.html             # Single-page UI markup (Auth, Tracker, Friends, Profile, Appearance Settings)
 ├── static/
-│   └── icon.png           # App icon & Apple Home Screen touch icon
-├── requirements.txt       # Python dependencies
-├── calories.db            # SQLite database (auto-created on first run, git-ignored)
-├── .env                   # Environment secrets (GEMINI_API_KEY, FLASK_SECRET_KEY)
-└── README.md              # Project documentation
+│   ├── icon.png               # App icon & Apple Home Screen touch icon
+│   └── js/                    # Frontend classes: TrackerApp, FoodSearch, MealLog, FriendsManager, ProfileManager, ...
+├── requirements.txt           # Python dependencies
+├── calories.db                # SQLite database (auto-created on first run, git-ignored)
+├── .env                       # Environment secrets (GEMINI_API_KEY, FLASK_SECRET_KEY)
+└── README.md                  # Project documentation
 ```
 
 ## Installation & Local Setup

@@ -1,0 +1,240 @@
+class Repository:
+    """Base class: every repository works on the cursor of the current DatabaseSession."""
+
+    def __init__(self, cursor):
+        self.c = cursor
+
+
+class UserRepository(Repository):
+    def get_appearance(self, username):
+        self.c.execute(
+            'SELECT daily_goal, theme_mode, accent_color FROM users WHERE username = ?',
+            (username,)
+        )
+        return self.c.fetchone()
+
+    def create(self, username, password_hash, daily_goal, theme_mode, accent_color):
+        self.c.execute(
+            'INSERT INTO users (username, password_hash, daily_goal, theme_mode, accent_color) VALUES (?, ?, ?, ?, ?)',
+            (username, password_hash, daily_goal, theme_mode, accent_color)
+        )
+
+    def get_credentials(self, username):
+        self.c.execute('SELECT password_hash, daily_goal FROM users WHERE username = ?', (username,))
+        return self.c.fetchone()
+
+    def set_theme_mode(self, username, theme_mode):
+        self.c.execute('UPDATE users SET theme_mode = ? WHERE username = ?', (theme_mode, username))
+
+    def set_appearance(self, username, theme_mode, accent_color):
+        self.c.execute(
+            'UPDATE users SET theme_mode = ?, accent_color = ? WHERE username = ?',
+            (theme_mode, accent_color, username)
+        )
+
+    def get_daily_goal(self, username):
+        """Return the user's daily goal, or None if the user does not exist."""
+        self.c.execute('SELECT daily_goal FROM users WHERE username = ?', (username,))
+        row = self.c.fetchone()
+        return row[0] if row else None
+
+    def get_profile(self, username):
+        self.c.execute(
+            'SELECT daily_goal, height_cm, birth_date, gender, activity_level FROM users WHERE username = ?',
+            (username,)
+        )
+        return self.c.fetchone()
+
+    def update_profile(self, username, daily_goal, height_cm, birth_date, gender, activity_level):
+        self.c.execute(
+            '''UPDATE users 
+               SET daily_goal = ?, height_cm = ?, birth_date = ?, gender = ?, activity_level = ?
+               WHERE username = ?''',
+            (daily_goal, height_cm, birth_date, gender, activity_level, username)
+        )
+
+    def get_body_stats(self, username):
+        self.c.execute(
+            'SELECT height_cm, birth_date, gender, activity_level FROM users WHERE username = ?',
+            (username,)
+        )
+        return self.c.fetchone()
+
+    def exists(self, username):
+        self.c.execute('SELECT username FROM users WHERE username = ?', (username,))
+        return self.c.fetchone() is not None
+
+    def get_sync_token_row(self, username):
+        self.c.execute('SELECT sync_token FROM users WHERE username = ?', (username,))
+        return self.c.fetchone()
+
+    def set_sync_token(self, username, token):
+        self.c.execute('UPDATE users SET sync_token = ? WHERE username = ?', (token, username))
+
+    def find_username_by_sync_token(self, token):
+        self.c.execute('SELECT username FROM users WHERE sync_token = ?', (token,))
+        row = self.c.fetchone()
+        return row[0] if row else None
+
+
+class MealRepository(Repository):
+    def add(self, entry):
+        self.c.execute(
+            '''INSERT INTO meals (
+                   user, aliment, calories, protein, fat, carbs, fiber,
+                   portions, unit_kcal, unit_protein, unit_fat, unit_carbs, unit_fiber,
+                   base_name, base_portion, measure_mode, custom_weight, weight_unit, meal_type, data
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            entry.as_row()
+        )
+
+    def get_portion_basis(self, meal_id, username):
+        self.c.execute(
+            '''SELECT base_name, base_portion, unit_kcal, unit_protein, unit_fat, unit_carbs, unit_fiber, measure_mode 
+               FROM meals WHERE id = ? AND user = ?''',
+            (meal_id, username)
+        )
+        return self.c.fetchone()
+
+    def update_by_weight(self, meal_id, username, name, nutrients, portions, custom_weight):
+        self.c.execute(
+            '''UPDATE meals 
+               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?, custom_weight = ?
+               WHERE id = ? AND user = ?''',
+            (name, *nutrients, portions, custom_weight, meal_id, username)
+        )
+
+    def update_by_servings(self, meal_id, username, name, nutrients, portions):
+        self.c.execute(
+            '''UPDATE meals 
+               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?
+               WHERE id = ? AND user = ?''',
+            (name, *nutrients, portions, meal_id, username)
+        )
+
+    def list_for_day(self, username, target_date):
+        self.c.execute(
+            '''SELECT id, aliment, calories, protein, fat, carbs, fiber, portions, unit_kcal, 
+                      base_name, measure_mode, custom_weight, weight_unit, meal_type 
+               FROM meals WHERE user = ? AND data = ? ORDER BY id ASC''',
+            (username, target_date)
+        )
+        return self.c.fetchall()
+
+    def list_shared_for_day(self, username, target_date):
+        """Columns visible to friends."""
+        self.c.execute(
+            '''SELECT id, aliment, calories, protein, fat, carbs, fiber, portions, base_name, meal_type
+               FROM meals WHERE user = ? AND data = ? ORDER BY id ASC''',
+            (username, target_date)
+        )
+        return self.c.fetchall()
+
+    def logged_dates(self, username):
+        self.c.execute(
+            'SELECT DISTINCT data FROM meals WHERE user = ?',
+            (username,)
+        )
+        return [row[0] for row in self.c.fetchall()]
+
+    def delete(self, meal_id, username):
+        self.c.execute('DELETE FROM meals WHERE id = ? AND user = ?', (meal_id, username))
+
+    def daily_totals(self, username, target_date):
+        self.c.execute(
+            'SELECT COALESCE(SUM(calories), 0), COALESCE(SUM(protein), 0) FROM meals WHERE user = ? AND data = ?',
+            (username, target_date)
+        )
+        return self.c.fetchone()
+
+
+class FoodRepository(Repository):
+    """Local food cache (alimente_locale)."""
+
+    def search(self, query, limit=4):
+        self.c.execute(
+            '''SELECT nume, portie, kcal_portie, protein, fat, carbs, fiber 
+               FROM alimente_locale WHERE nume LIKE ? LIMIT ?''',
+            (f'%{query}%', limit)
+        )
+        return self.c.fetchall()
+
+    def add_if_missing(self, name, portion, kcal, protein, fat, carbs, fiber):
+        self.c.execute(
+            '''INSERT OR IGNORE INTO alimente_locale 
+               (nume, portie, kcal_portie, protein, fat, carbs, fiber) 
+               VALUES (?, ?, ?, ?, ?, ?, ?)''',
+            (name, portion, kcal, protein, fat, carbs, fiber)
+        )
+
+
+class WeightRepository(Repository):
+    def latest(self, username):
+        self.c.execute(
+            'SELECT weight_kg FROM weight_logs WHERE user = ? ORDER BY data DESC LIMIT 1',
+            (username,)
+        )
+        row = self.c.fetchone()
+        return row[0] if row else None
+
+    def list_all(self, username):
+        self.c.execute(
+            'SELECT id, weight_kg, data FROM weight_logs WHERE user = ? ORDER BY data DESC',
+            (username,)
+        )
+        return self.c.fetchall()
+
+    def upsert(self, username, weight_kg, target_date):
+        self.c.execute(
+            '''INSERT INTO weight_logs (user, weight_kg, data) 
+               VALUES (?, ?, ?)
+               ON CONFLICT(user, data) DO UPDATE SET weight_kg = excluded.weight_kg''',
+            (username, weight_kg, target_date)
+        )
+
+    def delete(self, weight_id, username):
+        self.c.execute('DELETE FROM weight_logs WHERE id = ? AND user = ?', (weight_id, username))
+
+
+class FriendshipRepository(Repository):
+    def added_by(self, username):
+        """Users that `username` has added."""
+        self.c.execute('SELECT user_to FROM friendships WHERE user_from = ?', (username,))
+        return {r[0] for r in self.c.fetchall()}
+
+    def who_added(self, username):
+        """Users that have added `username`."""
+        self.c.execute('SELECT user_from FROM friendships WHERE user_to = ?', (username,))
+        return {r[0] for r in self.c.fetchall()}
+
+    def add(self, user_from, user_to, created_at):
+        self.c.execute(
+            'INSERT OR IGNORE INTO friendships (user_from, user_to, created_at) VALUES (?, ?, ?)',
+            (user_from, user_to, created_at)
+        )
+
+    def exists(self, user_from, user_to):
+        self.c.execute('SELECT 1 FROM friendships WHERE user_from = ? AND user_to = ?', (user_from, user_to))
+        return self.c.fetchone() is not None
+
+    def remove(self, user_from, user_to):
+        self.c.execute('DELETE FROM friendships WHERE user_from = ? AND user_to = ?', (user_from, user_to))
+
+
+class HealthSyncRepository(Repository):
+    def upsert(self, username, active_kcal, target_date, updated_at):
+        self.c.execute(
+            '''INSERT INTO health_sync (user, active_kcal, data, updated_at)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(user, data) DO UPDATE SET
+                   active_kcal = excluded.active_kcal,
+                   updated_at = excluded.updated_at''',
+            (username, active_kcal, target_date, updated_at)
+        )
+
+    def get_for_day(self, username, target_date):
+        self.c.execute(
+            'SELECT active_kcal, updated_at FROM health_sync WHERE user = ? AND data = ?',
+            (username, target_date)
+        )
+        return self.c.fetchone()

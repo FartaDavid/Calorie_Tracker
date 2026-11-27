@@ -1,0 +1,302 @@
+// ==================== FOOD SEARCH & LOGGING LOGIC ====================
+class FoodSearch {
+    // Matches the weight/volume part of a portion label, e.g. "~120g" or "250ml"
+    static get WEIGHT_REGEX() {
+        return /(~?\s*)(\d+(?:\.\d+)?)\s*(g|ml)\b/i;
+    }
+
+    constructor(app) {
+        this.app = app;
+        this.searchTimeout = null;
+        this.selectedFood = null;
+        this.currentPreviewPortions = 1;
+        this.measureMode = 'serving';
+        this.activeMealType = 'breakfast';
+    }
+
+    // Hide the suggestions dropdown when clicking outside the command box
+    registerOutsideClickHandler() {
+        document.addEventListener('click', (e) => {
+            const container = document.getElementById('food-command-box');
+            if (container && !container.contains(e.target)) {
+                document.getElementById('suggestions-box').classList.add('hidden');
+            }
+        });
+    }
+
+    static extractWeightInfo(portionStr) {
+        const match = portionStr.match(FoodSearch.WEIGHT_REGEX);
+        if (match) {
+            return {
+                hasWeight: true,
+                amount: parseFloat(match[2]),
+                unit: match[3].toLowerCase()
+            };
+        }
+        return { hasWeight: false, amount: 0, unit: 'g' };
+    }
+
+    static formatScaledPortion(basePortion, portions) {
+        const regex = FoodSearch.WEIGHT_REGEX;
+        const match = basePortion.match(regex);
+        let scaledText = basePortion;
+
+        if (match) {
+            const prefix = match[1];
+            const num = parseFloat(match[2]);
+            const unit = match[3];
+            const scaledVal = Math.round(num * portions);
+            scaledText = basePortion.replace(regex, `${prefix}${scaledVal}${unit}`);
+        }
+
+        const cleanPortions = +portions.toFixed(2);
+        return cleanPortions === 1 ? scaledText : `${cleanPortions}x ${scaledText}`;
+    }
+
+    openCommandBox(mealType) {
+        this.activeMealType = mealType;
+        const labelObj = TrackerApp.MEAL_CATEGORIES.find(m => m.key === mealType);
+        const labelText = labelObj ? labelObj.label : mealType;
+
+        document.getElementById('active-meal-label').innerText = labelText;
+        document.getElementById('confirm-meal-btn-label').innerText = labelText;
+
+        const cmdBox = document.getElementById('food-command-box');
+        cmdBox.classList.remove('hidden');
+
+        const inputEl = document.getElementById('food-name');
+        inputEl.placeholder = `Search food for ${labelText.toLowerCase()} (e.g. eggs, oats, chicken)...`;
+        cmdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => inputEl.focus(), 100);
+    }
+
+    closeCommandBox() {
+        this.resetSelection();
+        document.getElementById('food-command-box').classList.add('hidden');
+    }
+
+    clearSearchInput() {
+        clearTimeout(this.searchTimeout);
+        document.getElementById('loading-spinner').classList.add('hidden');
+        this.resetSelection();
+        document.getElementById('food-name').focus();
+    }
+
+    handleSearch() {
+        clearTimeout(this.searchTimeout);
+        const query = document.getElementById('food-name').value.trim();
+        const box = document.getElementById('suggestions-box');
+        const clearBtn = document.getElementById('clear-search-btn');
+        const spinner = document.getElementById('loading-spinner');
+
+        if (query.length > 0) {
+            clearBtn.classList.remove('hidden');
+        } else {
+            clearBtn.classList.add('hidden');
+            spinner.classList.add('hidden');
+            this.resetSelection();
+            return;
+        }
+
+        document.getElementById('preview-card').classList.add('hidden');
+        this.selectedFood = null;
+
+        if (query.length < 2) {
+            box.classList.add('hidden');
+            spinner.classList.add('hidden');
+            return;
+        }
+
+        spinner.classList.remove('hidden');
+        this.searchTimeout = setTimeout(() => this.fetchFoodFromBackend(query), 550);
+    }
+
+    async fetchFoodFromBackend(query) {
+        const box = document.getElementById('suggestions-box');
+        const spinner = document.getElementById('loading-spinner');
+        const clearBtn = document.getElementById('clear-search-btn');
+
+        try {
+            const response = await ApiClient.get(`/api/search?q=${encodeURIComponent(query)}`);
+            const validProducts = await response.json();
+            spinner.classList.add('hidden');
+
+            if (document.getElementById('food-name').value.trim().length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                return;
+            }
+
+            if (validProducts.length === 0) {
+                box.innerHTML = `<div class="p-3 text-xs text-gray-500 text-center">No match found. Try describing it differently.</div>`;
+                box.classList.remove('hidden');
+                return;
+            }
+
+            box.innerHTML = validProducts.map(product => `
+                <div onclick='app.food.selectFoodItem(${JSON.stringify(product)})' 
+                     class="px-4 py-3 hover:bg-indigo-50 cursor-pointer text-sm transition">
+                    <div class="flex justify-between items-center">
+                        <p class="font-semibold text-gray-800 pr-2">${product.name}</p>
+                        <span class="text-indigo-600 font-bold text-xs whitespace-nowrap bg-indigo-50 px-2 py-0.5 rounded-md">${product.kcal} kcal</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1 text-[11px] text-gray-400">
+                        <span>${product.portion}</span>
+                        <span>P: ${product.protein}g • C: ${product.carbs}g • F: ${product.fat}g • Fib: ${product.fiber}g</span>
+                    </div>
+                </div>
+            `).join('');
+
+            box.classList.remove('hidden');
+        } catch (error) {
+            spinner.classList.add('hidden');
+            console.error("Server error:", error);
+        }
+    }
+
+    selectFoodItem(product) {
+        const cleanPortion = product.portion.replace('⭐ ', '');
+        const weightInfo = FoodSearch.extractWeightInfo(cleanPortion);
+
+        this.selectedFood = {
+            name: product.name,
+            portion: cleanPortion,
+            kcal: product.kcal,
+            protein: product.protein,
+            fat: product.fat,
+            carbs: product.carbs,
+            fiber: product.fiber,
+            weightInfo: weightInfo
+        };
+
+        this.currentPreviewPortions = 1;
+        document.getElementById('food-name').value = this.selectedFood.name;
+        document.getElementById('clear-search-btn').classList.remove('hidden');
+        document.getElementById('suggestions-box').classList.add('hidden');
+        document.getElementById('preview-name').innerText = this.selectedFood.name;
+
+        const modeSwitch = document.getElementById('unit-mode-switch');
+        if (weightInfo.hasWeight) {
+            modeSwitch.classList.remove('hidden');
+            document.getElementById('weight-unit-label').innerText = weightInfo.unit;
+            document.getElementById('custom-weight-suffix').innerText = weightInfo.unit;
+            document.getElementById('custom-weight-input').value = weightInfo.amount;
+        } else {
+            modeSwitch.classList.add('hidden');
+        }
+
+        this.setMeasureMode('serving');
+        document.getElementById('preview-card').classList.remove('hidden');
+    }
+
+    setMeasureMode(mode) {
+        this.measureMode = mode;
+        const servingBtn = document.getElementById('mode-serving-btn');
+        const weightBtn = document.getElementById('mode-weight-btn');
+        const servingCtrl = document.getElementById('serving-control');
+        const weightCtrl = document.getElementById('weight-control');
+
+        if (mode === 'serving') {
+            servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
+            weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
+            servingCtrl.classList.remove('hidden');
+            weightCtrl.classList.add('hidden');
+        } else {
+            weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
+            servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
+            weightCtrl.classList.remove('hidden');
+            servingCtrl.classList.add('hidden');
+            document.getElementById('custom-weight-input').focus();
+        }
+        this.updatePreviewTotals();
+    }
+
+    stepPreviewServings(delta) {
+        let next = +(this.currentPreviewPortions + delta).toFixed(1);
+        if (next < 1) next = 1;
+        this.currentPreviewPortions = next;
+        this.updatePreviewTotals();
+    }
+
+    isWeightMode() {
+        return this.measureMode === 'weight' && this.selectedFood.weightInfo.hasWeight;
+    }
+
+    enteredWeight() {
+        return parseFloat(document.getElementById('custom-weight-input').value) || 0;
+    }
+
+    getEffectiveMultiplier() {
+        if (!this.selectedFood) return 1;
+        if (this.isWeightMode()) {
+            return this.enteredWeight() / this.selectedFood.weightInfo.amount;
+        }
+        return this.currentPreviewPortions;
+    }
+
+    updatePreviewTotals() {
+        const food = this.selectedFood;
+        if (!food) return;
+        const multiplier = this.getEffectiveMultiplier();
+
+        document.getElementById('preview-portions-display').innerText = this.currentPreviewPortions;
+
+        if (this.isWeightMode()) {
+            document.getElementById('preview-portion-label').innerText = `${this.enteredWeight()}${food.weightInfo.unit} (base: ${food.portion})`;
+        } else {
+            document.getElementById('preview-portion-label').innerText = FoodSearch.formatScaledPortion(food.portion, this.currentPreviewPortions);
+        }
+
+        document.getElementById('preview-kcal').innerText = Math.round(food.kcal * multiplier);
+        document.getElementById('preview-protein').innerText = (food.protein * multiplier).toFixed(1);
+        document.getElementById('preview-carbs').innerText = (food.carbs * multiplier).toFixed(1);
+        document.getElementById('preview-fat').innerText = (food.fat * multiplier).toFixed(1);
+        document.getElementById('preview-fiber').innerText = (food.fiber * multiplier).toFixed(1);
+    }
+
+    resetSelection() {
+        this.selectedFood = null;
+        this.currentPreviewPortions = 1;
+        this.measureMode = 'serving';
+        document.getElementById('food-name').value = '';
+        document.getElementById('suggestions-box').classList.add('hidden');
+        document.getElementById('preview-card').classList.add('hidden');
+        document.getElementById('clear-search-btn').classList.add('hidden');
+        document.getElementById('loading-spinner').classList.add('hidden');
+    }
+
+    async confirmAddFood() {
+        const food = this.selectedFood;
+        if (!food) return;
+        const multiplier = this.getEffectiveMultiplier();
+        if (multiplier <= 0) return;
+
+        const totalCalories = Math.round(food.kcal * multiplier);
+        const customWeightVal = this.isWeightMode() ? this.enteredWeight() : 0;
+
+        await ApiClient.postJson('/api/add', {
+            date: this.app.dates.selectedDate,
+            meal_type: this.activeMealType,
+            food: food.name,
+            calories: totalCalories,
+            protein: parseFloat((food.protein * multiplier).toFixed(1)),
+            fat: parseFloat((food.fat * multiplier).toFixed(1)),
+            carbs: parseFloat((food.carbs * multiplier).toFixed(1)),
+            fiber: parseFloat((food.fiber * multiplier).toFixed(1)),
+            portions: +multiplier.toFixed(3),
+            base_name: food.name,
+            base_portion: food.portion,
+            measure_mode: this.measureMode,
+            custom_weight: customWeightVal,
+            weight_unit: food.weightInfo.unit,
+            unit_kcal: food.kcal,
+            unit_protein: food.protein,
+            unit_fat: food.fat,
+            unit_carbs: food.carbs,
+            unit_fiber: food.fiber
+        });
+
+        this.closeCommandBox();
+        this.app.meals.loadMeals();
+    }
+}
