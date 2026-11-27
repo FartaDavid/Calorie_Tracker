@@ -74,6 +74,13 @@ class DateUtils {
     }
 }
 
+class NumberUtils {
+    // Phones with a comma decimal keyboard type "74,5"; the server expects "74.5"
+    static normalizeDecimal(value) {
+        return String(value == null ? '' : value).trim().replace(',', '.');
+    }
+}
+
 class ColorUtils {
     static hexToRgb(hex) {
         const clean = hex.replace('#', '');

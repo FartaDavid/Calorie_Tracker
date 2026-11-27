@@ -16,6 +16,7 @@ from backend.controllers import (
     ProfileController,
     FriendsController,
     HealthController,
+    WorkoutController,
 )
 
 
@@ -48,6 +49,7 @@ class CalorieTrackerApp:
             ProfileController(self.db, self.ai),
             FriendsController(self.db),
             HealthController(self.db),
+            WorkoutController(self.db),
         ]
         for controller in controllers:
             controller.register_routes(self.flask)

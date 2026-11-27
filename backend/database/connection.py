@@ -9,6 +9,7 @@ from .repositories import (
     WeightRepository,
     FriendshipRepository,
     HealthSyncRepository,
+    WorkoutRepository,
 )
 
 
@@ -24,6 +25,7 @@ class DatabaseSession:
         self.weights = WeightRepository(cursor)
         self.friendships = FriendshipRepository(cursor)
         self.health = HealthSyncRepository(cursor)
+        self.workouts = WorkoutRepository(cursor)
 
 
 class Database:
@@ -88,6 +90,7 @@ class Database:
         conn = sqlite3.connect(self.path)
         c = conn.cursor()
         self._create_tables(c)
+        self._migrate_legacy_workouts(c)
         self._add_missing_columns(c, 'users', self.USER_MIGRATIONS)
         self._backfill_sync_tokens(c)
         self._add_missing_columns(c, 'meals', self.MEAL_MIGRATIONS)
@@ -182,6 +185,47 @@ class Database:
             UNIQUE(user, data)
         )
     ''')
+
+        c.execute('''
+        CREATE TABLE IF NOT EXISTS workout_exercises (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            data TEXT NOT NULL,
+            exercise TEXT NOT NULL,
+            image TEXT NOT NULL DEFAULT ''
+        )
+    ''')
+
+        c.execute('''
+        CREATE TABLE IF NOT EXISTS workout_sets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            exercise_id INTEGER NOT NULL,
+            set_no INTEGER NOT NULL,
+            reps INTEGER NOT NULL,
+            weight_kg REAL NOT NULL DEFAULT 0
+        )
+    ''')
+
+    # Older builds stored one row per exercise with a shared reps/weight. Expand each row
+    # into one set row per set, then keep the old table under another name.
+    @staticmethod
+    def _migrate_legacy_workouts(c):
+        c.execute("PRAGMA table_info(workouts)")
+        if 'sets' not in [row[1] for row in c.fetchall()]:
+            return
+        c.execute('SELECT user, data, exercise, sets, reps, weight_kg FROM workouts ORDER BY id ASC')
+        for user, day, exercise, sets, reps, weight_kg in c.fetchall():
+            c.execute(
+                'INSERT INTO workout_exercises (user, data, exercise, image) VALUES (?, ?, ?, ?)',
+                (user, day, exercise, '')
+            )
+            exercise_id = c.lastrowid
+            for set_no in range(1, max(1, sets) + 1):
+                c.execute(
+                    'INSERT INTO workout_sets (exercise_id, set_no, reps, weight_kg) VALUES (?, ?, ?, ?)',
+                    (exercise_id, set_no, reps, weight_kg)
+                )
+        c.execute('ALTER TABLE workouts RENAME TO workouts_legacy')
 
     # Safe migrations for existing databases
     @staticmethod

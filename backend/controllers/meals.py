@@ -23,7 +23,12 @@ class MealController(Controller):
         entry = MealEntry.from_request(data, self.current_user(), meal_type, target_date)
 
         with self.db.session() as db:
-            db.meals.add(entry)
+            # Same food in the same category on the same day adds up in one row
+            existing = db.meals.find_mergeable(entry)
+            if existing:
+                db.meals.add_amounts(existing, entry)
+            else:
+                db.meals.add(entry)
 
             # Cache the food locally so future searches find it instantly
             if data.get('base_name') and data.get('unit_kcal'):
@@ -82,9 +87,11 @@ class MealController(Controller):
 
     @login_required([])
     def get_logged_dates(self):
+        # Days with food and days with workouts, so the calendar can show one dot for each
         with self.db.session() as db:
-            dates = db.meals.logged_dates(self.current_user())
-        return jsonify(dates)
+            food = db.meals.logged_dates(self.current_user())
+            workouts = db.workouts.logged_dates(self.current_user())
+        return jsonify({'food': food, 'workouts': workouts})
 
     @login_required({'status': 'unauthorized'})
     def delete_meal(self, id_meal):

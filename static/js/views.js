@@ -22,7 +22,7 @@ class ViewManager {
 
     switchView(viewName) {
         this.currentActiveTab = viewName;
-        const allViews = ['tracker', 'friends', 'profile', 'settings'];
+        const allViews = ['tracker', 'workouts', 'friends', 'profile', 'settings'];
         allViews.forEach(v => {
             const viewEl = document.getElementById(`${v}-view`);
             if (viewEl) {
@@ -31,7 +31,7 @@ class ViewManager {
             }
         });
 
-        const mainTabs = ['tracker', 'friends', 'profile'];
+        const mainTabs = ['tracker', 'workouts', 'friends', 'profile'];
         mainTabs.forEach(t => {
             const btnEl = document.getElementById(`tab-btn-${t}`);
             if (t === viewName) {
@@ -57,6 +57,9 @@ class ViewManager {
                 this.app.weight.loadWeightHistory();
                 this.app.health.loadHealthToken();
             }
+        } else if (viewName === 'workouts') {
+            dateNav.classList.remove('hidden');
+            this.app.workouts.loadWorkouts();
         } else if (viewName === 'friends') {
             dateNav.classList.remove('hidden');
             this.app.friends.loadFriendsList();

@@ -5,7 +5,8 @@ class DateNavigator {
         this.selectedDate = app.todayStr;
         this.calendarViewYear = new Date().getFullYear();
         this.calendarViewMonth = new Date().getMonth();
-        this.loggedDatesSet = new Set();
+        this.foodDates = new Set();
+        this.workoutDates = new Set();
     }
 
     // Close the calendar when clicking anywhere outside the date bar
@@ -22,7 +23,8 @@ class DateNavigator {
         try {
             const res = await ApiClient.get('/api/logged_dates');
             const dates = await res.json();
-            this.loggedDatesSet = new Set(dates);
+            this.foodDates = new Set(dates.food);
+            this.workoutDates = new Set(dates.workouts);
         } catch (e) {
             console.error("Failed to fetch logged dates", e);
         }
@@ -113,7 +115,8 @@ class DateNavigator {
             const isFuture = isoDate > todayStr;
             const isSelected = isoDate === this.selectedDate;
             const isToday = isoDate === todayStr;
-            const hasLogs = this.loggedDatesSet.has(isoDate);
+            const hasFood = this.foodDates.has(isoDate);
+            const hasWorkout = this.workoutDates.has(isoDate);
 
             let btnClasses = 'relative h-9 rounded-xl flex flex-col items-center justify-center font-medium transition ';
             if (isFuture) {
@@ -126,9 +129,14 @@ class DateNavigator {
                 btnClasses += 'text-gray-700 hover:bg-gray-100';
             }
 
-            const dotHtml = hasLogs
-                ? `<span class="w-1 h-1 rounded-full mt-0.5 ${isSelected ? 'bg-white' : 'bg-indigo-500'}"></span>`
-                : `<span class="w-1 h-1 mt-0.5"></span>`;
+            // Up to two dots: indigo for food, orange for workouts (white on the selected day)
+            const foodDot = hasFood
+                ? `<span class="w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-indigo-500'}"></span>`
+                : `<span class="w-1 h-1"></span>`;
+            const workoutDot = hasWorkout
+                ? `<span class="w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-orange-500'}"></span>`
+                : `<span class="w-1 h-1"></span>`;
+            const dotHtml = `<span class="flex items-center gap-0.5 h-1 mt-0.5">${foodDot}${workoutDot}</span>`;
 
             cellsHtml += `
                 <button type="button" ${isFuture ? 'disabled' : `onclick="app.dates.selectCalendarDate('${isoDate}')"`} class="${btnClasses}">
@@ -147,6 +155,8 @@ class DateNavigator {
             if (this.app.friends.selectedFriendUsername) {
                 this.app.friends.viewFriendProgress(this.app.friends.selectedFriendUsername);
             }
+        } else if (this.app.views.currentActiveTab === 'workouts') {
+            this.app.workouts.loadWorkouts();
         } else {
             this.app.meals.loadMeals();
         }

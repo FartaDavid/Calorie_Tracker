@@ -62,7 +62,7 @@ class ProfileManager {
         }
 
         const payload = {
-            height_cm: document.getElementById('profile-height-input').value,
+            height_cm: NumberUtils.normalizeDecimal(document.getElementById('profile-height-input').value),
             birth_date: dobISO,
             gender: document.getElementById('profile-gender-input').value,
             activity_level: document.getElementById('profile-activity-input').value,
@@ -99,7 +99,7 @@ class ProfileManager {
         }
 
         await ApiClient.postJson('/api/profile', {
-            height_cm: document.getElementById('profile-height-input').value,
+            height_cm: NumberUtils.normalizeDecimal(document.getElementById('profile-height-input').value),
             birth_date: dobISO || '',
             gender: document.getElementById('profile-gender-input').value,
             activity_level: document.getElementById('profile-activity-input').value,
@@ -221,7 +221,7 @@ class WeightLog {
         event.preventDefault();
         const dateEU = document.getElementById('weight-date-input').value;
         const dateISO = DateUtils.euToISO(dateEU);
-        const weightVal = parseFloat(document.getElementById('weight-kg-input').value);
+        const weightVal = NumberUtils.normalizeDecimal(document.getElementById('weight-kg-input').value);
         const errBox = document.getElementById('weight-error');
         errBox.classList.add('hidden');
 

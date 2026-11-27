@@ -27,6 +27,8 @@ class TrackerApp {
         this.profile = new ProfileManager(this);
         this.weight = new WeightLog(this);
         this.health = new HealthSync(this);
+        this.workouts = new WorkoutLog(this);
+        this.exercises = new ExerciseLibrary();
 
         this.dates.registerOutsideClickHandler();
         this.food.registerOutsideClickHandler();
@@ -37,6 +39,8 @@ class TrackerApp {
         this.dates.updateDateUI();
         this.meals.loadMeals();
         this.friends.loadFriendsList();
+        this.workouts.init();
+        this.exercises.load();
     }
 
     applyMacroTargetsToUI(targets) {

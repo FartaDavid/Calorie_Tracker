@@ -88,6 +88,35 @@ class MealRepository(Repository):
             entry.as_row()
         )
 
+    def find_mergeable(self, entry):
+        """Existing row with the same food, meal category, day and measure mode, if any."""
+        self.c.execute(
+            '''SELECT id, calories, protein, fat, carbs, fiber, portions, custom_weight
+               FROM meals
+               WHERE user = ? AND data = ? AND meal_type = ? AND base_name = ?
+                 AND base_portion = ? AND measure_mode = ? AND base_name <> ''
+               ORDER BY id ASC LIMIT 1''',
+            (entry.user, entry.date, entry.meal_type, entry.base_name, entry.base_portion, entry.measure_mode)
+        )
+        return self.c.fetchone()
+
+    def add_amounts(self, row, entry):
+        """Add the amounts of `entry` to an existing row (from find_mergeable)."""
+        meal_id, kcal, protein, fat, carbs, fiber, portions, custom_weight = row
+        self.c.execute(
+            '''UPDATE meals
+               SET calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?, custom_weight = ?
+               WHERE id = ?''',
+            (kcal + entry.calories,
+             round(protein + entry.protein, 1),
+             round(fat + entry.fat, 1),
+             round(carbs + entry.carbs, 1),
+             round(fiber + entry.fiber, 1),
+             round(portions + entry.portions, 3),
+             round(custom_weight + entry.custom_weight, 2),
+             meal_id)
+        )
+
     def get_portion_basis(self, meal_id, username):
         self.c.execute(
             '''SELECT base_name, base_portion, unit_kcal, unit_protein, unit_fat, unit_carbs, unit_fiber, measure_mode 
@@ -238,3 +267,44 @@ class HealthSyncRepository(Repository):
             (username, target_date)
         )
         return self.c.fetchone()
+
+
+class WorkoutRepository(Repository):
+    """Exercises performed on a day (workout_exercises) and their sets (workout_sets)."""
+
+    def add_exercise(self, username, target_date, exercise, image):
+        self.c.execute(
+            'INSERT INTO workout_exercises (user, data, exercise, image) VALUES (?, ?, ?, ?)',
+            (username, target_date, exercise, image)
+        )
+        return self.c.lastrowid
+
+    def add_set(self, exercise_id, set_no, reps, weight_kg):
+        self.c.execute(
+            'INSERT INTO workout_sets (exercise_id, set_no, reps, weight_kg) VALUES (?, ?, ?, ?)',
+            (exercise_id, set_no, reps, weight_kg)
+        )
+
+    def list_for_day(self, username, target_date):
+        """Rows of (exercise_id, exercise, image, set_no, reps, weight_kg), exercises in entry order."""
+        self.c.execute(
+            '''SELECT e.id, e.exercise, e.image, s.set_no, s.reps, s.weight_kg
+               FROM workout_exercises e
+               LEFT JOIN workout_sets s ON s.exercise_id = e.id
+               WHERE e.user = ? AND e.data = ?
+               ORDER BY e.id ASC, s.set_no ASC''',
+            (username, target_date)
+        )
+        return self.c.fetchall()
+
+    def logged_dates(self, username):
+        self.c.execute('SELECT DISTINCT data FROM workout_exercises WHERE user = ?', (username,))
+        return [row[0] for row in self.c.fetchall()]
+
+    def delete(self, exercise_id, username):
+        self.c.execute(
+            'DELETE FROM workout_sets WHERE exercise_id IN '
+            '(SELECT id FROM workout_exercises WHERE id = ? AND user = ?)',
+            (exercise_id, username)
+        )
+        self.c.execute('DELETE FROM workout_exercises WHERE id = ? AND user = ?', (exercise_id, username))

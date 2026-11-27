@@ -7,6 +7,7 @@ from .weight import WeightController
 from .profile import ProfileController
 from .friends import FriendsController
 from .health import HealthController
+from .workouts import WorkoutController
 
 __all__ = [
     'PageController',
@@ -18,4 +19,5 @@ __all__ = [
     'ProfileController',
     'FriendsController',
     'HealthController',
+    'WorkoutController',
 ]

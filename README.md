@@ -8,8 +8,8 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
 
 * **Daily Calorie & Macronutrient Tracking:**
   * Monitor daily calorie intake against your target goal (`kcal left` / `kcal over` indicator) alongside **Protein, Carbs, Fat, and Fiber** with individual progress bars.
-  * Categorize meals into **Breakfast, Lunch, Dinner, and Snack**.
-  * Browse historical logs using quick day navigation or an **interactive calendar** with dot indicators for days that have logged meals.
+  * Categorize meals into **Breakfast, Lunch, Dinner, and Snack**. Adding the same food again to the same category on the same day adds up in one row.
+  * Browse historical logs using quick day navigation or an **interactive calendar** with dots for days that have food (indigo) or workouts (orange) logged.
 * **Hybrid AI Food Search (SQLite + Google Gemini):**
   * Instant search against a local SQLite food cache (`alimente_locale`), automatically supplemented by **Gemini** (`gemini-3.5-flash-lite`) with structured Pydantic outputs (`SuggestionList`) for foods queried in English or Romanian.
   * Automatically caches AI-discovered foods locally for faster future lookups.
@@ -18,6 +18,9 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
   * Track body weight over time with automatic calculation of weight change from your initial entry.
   * Dynamically computes daily protein, carb, fat, and fiber targets based on your calorie goal and latest logged weight.
   * **AI Calorie Advice:** calculates your exact BMR and TDEE using the **Mifflin-St Jeor** equation and provides one-click targets for **Moderate Fat Loss**, **Weight Maintenance**, and **Lean Muscle Gain**.
+* **Workout Log:**
+  * Search the exercise library (with photos) or type your own exercise, then enter reps and weight for each set separately (0 kg for bodyweight exercises). Entries follow the same date navigation as the tracker.
+  * Exercise list and photos come from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) project (Unlicense).
 * **Mutual Friends & Progress Sharing:**
   * Send friend requests by username; once mutual, view each other's daily calorie progress, macro breakdown, and meal categories for any selected date.
 * **Authentication & Account-Synced Appearance:**
@@ -46,16 +49,18 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
 │   ├── models.py              # MealEntry dataclass + MealPresenter (DB rows -> JSON)
 │   ├── database/
 │   │   ├── connection.py      # Database (connections, schema creation, migrations) + DatabaseSession
-│   │   └── repositories.py    # One repository class per table (users, meals, foods, weights, friends, health)
+│   │   └── repositories.py    # One repository class per table (users, meals, foods, weights, friends, health, workouts)
 │   ├── services/
 │   │   ├── nutrition.py       # NutritionCalculator (macro targets, age, BMR/TDEE, portion scaling)
 │   │   └── ai_service.py      # GeminiService, Pydantic schemas and prompt templates
-│   └── controllers/           # One route controller per feature (auth, meals, weight, profile, friends, health, ...)
+│   └── controllers/           # One route controller per feature (auth, meals, weight, profile, friends, health, workouts, ...)
 ├── templates/
 │   └── index.html             # Single-page UI markup (Auth, Tracker, Friends, Profile, Appearance Settings)
 ├── static/
 │   ├── icon.png               # App icon & Apple Home Screen touch icon
-│   └── js/                    # Frontend classes: TrackerApp, FoodSearch, MealLog, FriendsManager, ProfileManager, ...
+│   ├── data/
+│   │   └── exercises.json     # Exercise library (free-exercise-db, Unlicense)
+│   └── js/                    # Frontend classes: TrackerApp, FoodSearch, MealLog, WorkoutLog, ExerciseLibrary, FriendsManager, ProfileManager, ...
 ├── requirements.txt           # Python dependencies
 ├── calories.db                # SQLite database (auto-created on first run, git-ignored)
 ├── .env                       # Environment secrets (GEMINI_API_KEY, FLASK_SECRET_KEY)
