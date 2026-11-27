@@ -8,6 +8,7 @@ class WorkoutLog {
         this.app = app;
         this.matches = [];
         this.selected = null;
+        this.expandedIds = new Set();
     }
 
     // Escape user-entered text before inserting it as HTML
@@ -38,9 +39,20 @@ class WorkoutLog {
     }
 
     // Sets and the save button are only shown once an exercise name exists
+    // Also shows the X button next to the search box while it has text
     updateSetsVisibility() {
         const hasName = document.getElementById('workout-exercise-input').value.trim().length > 0;
         document.getElementById('workout-sets-block').classList.toggle('hidden', !hasName);
+        document.getElementById('workout-clear-btn').classList.toggle('hidden', !hasName);
+    }
+
+    clearExerciseInput() {
+        const input = document.getElementById('workout-exercise-input');
+        input.value = '';
+        this.clearSelection();
+        document.getElementById('exercise-suggestions').classList.add('hidden');
+        this.updateSetsVisibility();
+        input.focus();
     }
 
     // ---------- Exercise picker ----------
@@ -161,16 +173,22 @@ class WorkoutLog {
         listEl.innerHTML = exercises.map(ex => this.renderExercise(ex)).join('');
     }
 
-    // Collapsed: photo and name. Expanded: the sets and a delete button.
+    // Collapsed: photo and name. Expanded: editable sets and a delete button.
+    // Expanded state is remembered, so saving an edit does not collapse the card.
     renderExercise(ex) {
-        const setsHtml = ex.sets.map(s => {
-            const load = s.weight_kg > 0 ? `${s.weight_kg} kg` : 'Bodyweight';
-            return `
-            <li class="flex justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-100">
-                <span class="font-semibold text-gray-600">Set ${s.set_no}</span>
-                <span>${s.reps} reps @ ${load}</span>
-            </li>`;
-        }).join('');
+        const open = this.expandedIds.has(ex.id);
+        const setsHtml = ex.sets.map(s => `
+            <li class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-gray-100">
+                <span class="w-12 font-semibold text-gray-600 text-xs shrink-0">Set ${s.set_no}</span>
+                <input type="number" id="workout-set-reps-${s.id}" value="${s.reps}" min="1" max="1000" step="1" inputmode="numeric"
+                    onchange="app.workouts.updateSet(${s.id})" aria-label="Reps"
+                    class="w-16 px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <span class="text-gray-500 text-xs">reps @</span>
+                <input type="text" id="workout-set-kg-${s.id}" value="${s.weight_kg}" inputmode="decimal" autocomplete="off"
+                    onchange="app.workouts.updateSet(${s.id})" aria-label="Weight in kg"
+                    class="w-16 px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <span class="text-gray-500 text-xs">kg</span>
+            </li>`).join('');
 
         return `
         <div class="bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
@@ -178,10 +196,11 @@ class WorkoutLog {
                 class="w-full flex items-center gap-3 p-3 text-left">
                 ${this.thumbHtml(ex.image, 'w-14 h-14')}
                 <p class="flex-1 min-w-0 text-sm font-bold text-gray-800 truncate">${WorkoutLog.escapeHtml(ex.exercise)}</p>
-                <span id="workout-chevron-${ex.id}" class="text-gray-400 text-xs transition-transform">▼</span>
+                <span id="workout-chevron-${ex.id}" class="text-gray-400 text-xs transition-transform ${open ? 'rotate-180' : ''}">▼</span>
             </button>
-            <div id="workout-details-${ex.id}" class="hidden px-3 pb-3">
-                <ul class="space-y-1 text-xs text-gray-600">${setsHtml}</ul>
+            <div id="workout-details-${ex.id}" class="${open ? '' : 'hidden'} px-3 pb-3">
+                <ul class="space-y-1.5">${setsHtml}</ul>
+                <p class="text-[10px] text-gray-400 mt-1.5">Change reps or kg and tap outside the field to save.</p>
                 <div class="flex justify-end mt-2">
                     <button type="button" onclick="app.workouts.deleteWorkout(${ex.id})"
                         class="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-1">Delete exercise</button>
@@ -191,8 +210,23 @@ class WorkoutLog {
     }
 
     toggleExercise(id) {
-        document.getElementById(`workout-details-${id}`).classList.toggle('hidden');
-        document.getElementById(`workout-chevron-${id}`).classList.toggle('rotate-180');
+        const nowOpen = !this.expandedIds.has(id);
+        if (nowOpen) this.expandedIds.add(id); else this.expandedIds.delete(id);
+        document.getElementById(`workout-details-${id}`).classList.toggle('hidden', !nowOpen);
+        document.getElementById(`workout-chevron-${id}`).classList.toggle('rotate-180', nowOpen);
+    }
+
+    async updateSet(setId) {
+        const reps = document.getElementById(`workout-set-reps-${setId}`).value;
+        const kg = NumberUtils.normalizeDecimal(document.getElementById(`workout-set-kg-${setId}`).value);
+
+        const res = await ApiClient.patchJson(`/api/workout_sets/${setId}`, { reps: reps, weight_kg: kg });
+        const result = await res.json();
+        if (result.status !== 'updated') {
+            alert(result.message || 'Could not save this set.');
+        }
+        // Reload either way so the list shows the stored values
+        this.loadWorkouts();
     }
 
     async addWorkout(event) {

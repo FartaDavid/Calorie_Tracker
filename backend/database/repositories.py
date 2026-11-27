@@ -286,9 +286,9 @@ class WorkoutRepository(Repository):
         )
 
     def list_for_day(self, username, target_date):
-        """Rows of (exercise_id, exercise, image, set_no, reps, weight_kg), exercises in entry order."""
+        """Rows of (exercise_id, exercise, image, set_no, reps, weight_kg, set_id), exercises in entry order."""
         self.c.execute(
-            '''SELECT e.id, e.exercise, e.image, s.set_no, s.reps, s.weight_kg
+            '''SELECT e.id, e.exercise, e.image, s.set_no, s.reps, s.weight_kg, s.id
                FROM workout_exercises e
                LEFT JOIN workout_sets s ON s.exercise_id = e.id
                WHERE e.user = ? AND e.data = ?
@@ -296,6 +296,15 @@ class WorkoutRepository(Repository):
             (username, target_date)
         )
         return self.c.fetchall()
+
+    def update_set(self, set_id, username, reps, weight_kg):
+        """Returns the number of rows changed (0 when the set does not belong to the user)."""
+        self.c.execute(
+            'UPDATE workout_sets SET reps = ?, weight_kg = ? WHERE id = ? AND exercise_id IN '
+            '(SELECT id FROM workout_exercises WHERE user = ?)',
+            (reps, weight_kg, set_id, username)
+        )
+        return self.c.rowcount
 
     def logged_dates(self, username):
         self.c.execute('SELECT DISTINCT data FROM workout_exercises WHERE user = ?', (username,))

@@ -11,6 +11,7 @@ class WorkoutController(Controller):
         ('/api/workouts', 'get_workouts', ['GET']),
         ('/api/workouts', 'add_workout', ['POST']),
         ('/api/workouts/<int:id_workout>', 'delete_workout', ['DELETE']),
+        ('/api/workout_sets/<int:id_set>', 'update_set', ['PATCH']),
     ]
 
     MAX_EXERCISE_LENGTH = 80
@@ -19,18 +20,18 @@ class WorkoutController(Controller):
     IMAGE_PATTERN = re.compile(r"^[\w\-.()'/]{1,200}$")
 
     @staticmethod
-    def _parse_set(raw, set_no):
-        """Return (set, None) when valid, or (None, error message) otherwise."""
+    def _parse_set(raw, label):
+        """Return (set, None) when valid, or (None, error message) otherwise. `label` prefixes errors."""
         try:
             reps = int(raw.get('reps') or 0)
             weight_kg = float(raw.get('weight_kg') or 0)
         except (ValueError, TypeError, AttributeError):
-            return None, f'Set {set_no}: reps and weight must be numbers.'
+            return None, f'{label}reps and weight must be numbers.'
 
         if reps < 1 or reps > 1000:
-            return None, f'Set {set_no}: reps must be between 1 and 1000.'
+            return None, f'{label}reps must be between 1 and 1000.'
         if weight_kg < 0 or weight_kg > 1000:
-            return None, f'Set {set_no}: weight must be between 0 and 1000 kg (use 0 for bodyweight).'
+            return None, f'{label}weight must be between 0 and 1000 kg (use 0 for bodyweight).'
         return {'reps': reps, 'weight_kg': round(weight_kg, 2)}, None
 
     @classmethod
@@ -50,7 +51,7 @@ class WorkoutController(Controller):
 
         sets = []
         for number, raw in enumerate(raw_sets, start=1):
-            parsed, error = cls._parse_set(raw if isinstance(raw, dict) else {}, number)
+            parsed, error = cls._parse_set(raw if isinstance(raw, dict) else {}, f'Set {number}: ')
             if error:
                 return None, error
             sets.append(parsed)
@@ -64,10 +65,10 @@ class WorkoutController(Controller):
             rows = db.workouts.list_for_day(self.current_user(), target_date)
 
         exercises = {}
-        for exercise_id, name, image, set_no, reps, weight_kg in rows:
+        for exercise_id, name, image, set_no, reps, weight_kg, set_id in rows:
             entry = exercises.setdefault(exercise_id, {'id': exercise_id, 'exercise': name, 'image': image, 'sets': []})
             if set_no is not None:
-                entry['sets'].append({'set_no': set_no, 'reps': reps, 'weight_kg': weight_kg})
+                entry['sets'].append({'id': set_id, 'set_no': set_no, 'reps': reps, 'weight_kg': weight_kg})
         return jsonify(list(exercises.values()))
 
     @login_required({'status': 'unauthorized'})
@@ -89,3 +90,16 @@ class WorkoutController(Controller):
         with self.db.session() as db:
             db.workouts.delete(id_workout, self.current_user())
         return jsonify({'status': 'deleted'})
+
+    @login_required({'status': 'unauthorized'})
+    def update_set(self, id_set):
+        data = request.json or {}
+        parsed, error = self._parse_set(data, '')
+        if error:
+            return jsonify({'status': 'error', 'message': error}), 400
+
+        with self.db.session() as db:
+            changed = db.workouts.update_set(id_set, self.current_user(), parsed['reps'], parsed['weight_kg'])
+        if not changed:
+            return jsonify({'status': 'not_found'}), 404
+        return jsonify({'status': 'updated'})
