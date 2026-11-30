@@ -270,6 +270,32 @@ class HealthSyncRepository(Repository):
 
 
 class WorkoutRepository(Repository):
+    def previous_sets(self, username, exercise, target_date, before_id):
+            """Return (prev_date, [(set_no, reps, weight_kg), ...]) for the most recent earlier log of this exercise."""
+            self.c.execute(
+                '''SELECT id, data
+                   FROM workout_exercises
+                   WHERE user = ?
+                     AND LOWER(TRIM(exercise)) = LOWER(TRIM(?))
+                     AND (data < ? OR (data = ? AND id < ?))
+                   ORDER BY data DESC, id DESC
+                   LIMIT 1''',
+                (username, exercise, target_date, target_date, before_id)
+            )
+            prev_row = self.c.fetchone()
+            if not prev_row:
+                return None, []
+    
+            prev_id, prev_date = prev_row
+            self.c.execute(
+                '''SELECT set_no, reps, weight_kg
+                   FROM workout_sets
+                   WHERE exercise_id = ?
+                   ORDER BY set_no ASC''',
+                (prev_id,)
+            )
+            return prev_date, self.c.fetchall()
+    
     """Exercises performed on a day (workout_exercises) and their sets (workout_sets)."""
 
     def add_exercise(self, username, target_date, exercise, image):

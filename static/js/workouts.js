@@ -38,6 +38,62 @@ class WorkoutLog {
         msgBox.classList.remove('hidden');
     }
 
+    setProgressBadgesHtml(currentSet, prevSet) {
+        if (!prevSet) {
+            return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 whitespace-nowrap shrink-0">+Set</span>`;
+        }
+
+        const weightDiff = Math.round((Number(currentSet.weight_kg) - Number(prevSet.weight_kg)) * 10) / 10;
+        const rawRepsDiff = Number(currentSet.reps) - Number(prevSet.reps);
+
+        // Dacă a crescut greutatea pe acest set, nu afișăm minus la repetări
+        const repsDiff = (weightDiff > 0 && rawRepsDiff < 0) ? 0 : rawRepsDiff;
+
+        const badges = [];
+        if (weightDiff > 0) {
+            badges.push(`<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 whitespace-nowrap shrink-0">+${weightDiff} kg</span>`);
+        } else if (weightDiff < 0) {
+            badges.push(`<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-50 text-red-600 whitespace-nowrap shrink-0">${weightDiff} kg</span>`);
+        }
+
+        if (repsDiff > 0) {
+            badges.push(`<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 whitespace-nowrap shrink-0">+${repsDiff} reps</span>`);
+        } else if (repsDiff < 0) {
+            badges.push(`<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-50 text-red-600 whitespace-nowrap shrink-0">${repsDiff} reps</span>`);
+        }
+
+        return badges.join('');
+    }
+
+    progressBadgesHtml(comparison) {
+        if (!comparison) return '';
+        const badges = [];
+
+        if (comparison.weight_diff > 0) {
+            badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap shrink-0">+${comparison.weight_diff} kg</span>`);
+        } else if (comparison.weight_diff < 0) {
+            badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 whitespace-nowrap shrink-0">${comparison.weight_diff} kg</span>`);
+        }
+
+        if (comparison.reps_diff > 0) {
+            badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap shrink-0">+${comparison.reps_diff} reps</span>`);
+        } else if (comparison.reps_diff < 0) {
+            badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 whitespace-nowrap shrink-0">${comparison.reps_diff} reps</span>`);
+        }
+
+        return badges.length ? `<div class="flex items-center gap-1 flex-nowrap mt-1">${badges.join('')}</div>` : '';
+    }
+
+    previousSummaryHtml(comparison) {
+        if (!comparison || !comparison.prev_sets || comparison.prev_sets.length === 0) return '';
+        const [y, m, d] = comparison.prev_date.split('-');
+        const dateLabel = `${d}/${m}/${y}`;
+        const setsText = comparison.prev_sets
+            .map(s => `${s.reps}×${s.weight_kg}kg`)
+            .join(' • ');
+        return `<p class="text-[11px] text-gray-500 mb-2">Previous (${dateLabel}): <span class="font-semibold">${WorkoutLog.escapeHtml(setsText)}</span></p>`;
+    }
+
     // Sets and the save button are only shown once an exercise name exists
     // Also shows the X button next to the search box while it has text
     updateSetsVisibility() {
@@ -175,30 +231,45 @@ class WorkoutLog {
 
     // Collapsed: photo and name. Expanded: editable sets and a delete button.
     // Expanded state is remembered, so saving an edit does not collapse the card.
+    // Collapsed: photo, name and progress badges. Expanded: previous session, editable sets with per-set diffs and delete button.
     renderExercise(ex) {
         const open = this.expandedIds.has(ex.id);
-        const setsHtml = ex.sets.map(s => `
-            <li class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-gray-100">
-                <span class="w-12 font-semibold text-gray-600 text-xs shrink-0">Set ${s.set_no}</span>
+        const hasPrev = ex.comparison && Array.isArray(ex.comparison.prev_sets) && ex.comparison.prev_sets.length > 0;
+        const prevBySetNo = new Map();
+        if (hasPrev) {
+            ex.comparison.prev_sets.forEach(ps => prevBySetNo.set(Number(ps.set_no), ps));
+        }
+
+        const setsHtml = ex.sets.map(s => {
+            const perSetBadges = hasPrev ? this.setProgressBadgesHtml(s, prevBySetNo.get(Number(s.set_no))) : '';
+            return `
+            <li class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-gray-100">
+                <span class="w-9 font-semibold text-gray-600 text-xs shrink-0">Set ${s.set_no}</span>
                 <input type="number" id="workout-set-reps-${s.id}" value="${s.reps}" min="1" max="1000" step="1" inputmode="numeric"
                     onchange="app.workouts.updateSet(${s.id})" aria-label="Reps"
-                    class="w-16 px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <span class="text-gray-500 text-xs">reps @</span>
+                    class="w-10 px-1 py-1 border border-gray-200 rounded-lg text-xs text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0">
+                <span class="text-gray-400 text-xs shrink-0">×</span>
                 <input type="text" id="workout-set-kg-${s.id}" value="${s.weight_kg}" inputmode="decimal" autocomplete="off"
                     onchange="app.workouts.updateSet(${s.id})" aria-label="Weight in kg"
-                    class="w-16 px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <span class="text-gray-500 text-xs">kg</span>
-            </li>`).join('');
+                    class="w-11 px-1 py-1 border border-gray-200 rounded-lg text-xs text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0">
+                <span class="text-gray-500 text-[11px] shrink-0">kg</span>
+                ${perSetBadges ? `<div class="ml-auto flex items-center gap-1 flex-nowrap shrink-0">${perSetBadges}</div>` : ''}
+            </li>`;
+        }).join('');
 
         return `
         <div class="bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
             <button type="button" onclick="app.workouts.toggleExercise(${ex.id})"
                 class="w-full flex items-center gap-3 p-3 text-left">
                 ${this.thumbHtml(ex.image, 'w-14 h-14')}
-                <p class="flex-1 min-w-0 text-sm font-bold text-gray-800 truncate">${WorkoutLog.escapeHtml(ex.exercise)}</p>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-bold text-gray-800 truncate">${WorkoutLog.escapeHtml(ex.exercise)}</p>
+                    ${this.progressBadgesHtml(ex.comparison)}
+                </div>
                 <span id="workout-chevron-${ex.id}" class="text-gray-400 text-xs transition-transform ${open ? 'rotate-180' : ''}">▼</span>
             </button>
             <div id="workout-details-${ex.id}" class="${open ? '' : 'hidden'} px-3 pb-3">
+                ${this.previousSummaryHtml(ex.comparison)}
                 <ul class="space-y-1.5">${setsHtml}</ul>
                 <p class="text-[10px] text-gray-400 mt-1.5">Change reps or kg and tap outside the field to save.</p>
                 <div class="flex justify-end mt-2">
