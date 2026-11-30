@@ -134,6 +134,33 @@
             background-color: #475569 !important;
             color: #ffffff !important;
         }
+        /* Fix hover/active backgrounds in Dark Mode (no white flash) */
+        body.dark-mode .hover\:bg-white:hover,
+        body.dark-mode .hover\:bg-gray-50:hover {
+            background-color: #334155 !important;
+        }
+        body.dark-mode .hover\:bg-red-50:hover {
+            background-color: rgba(127, 29, 29, 0.45) !important;
+        }
+        body.dark-mode .hover\:bg-emerald-50:hover {
+            background-color: rgba(6, 78, 59, 0.4) !important;
+        }
+        body.dark-mode .hover\:bg-amber-50:hover {
+            background-color: rgba(120, 53, 15, 0.4) !important;
+        }
+
+        /* Weight chart tabs, period buttons & dropdown items (match #clear-search-btn) */
+        body.dark-mode #weight-period-prev:hover,
+        body.dark-mode #weight-period-next:hover,
+        body.dark-mode #weight-period-dropdown-btn:hover,
+        body.dark-mode #weight-period-dropdown button:hover,
+        body.dark-mode #weight-range-tabs .weight-range-btn:hover {
+            background-color: #475569 !important;
+            color: #ffffff !important;
+        }
+        body.dark-mode #weight-period-dropdown button:hover span {
+            color: #ffffff !important;
+        }
     </style>
     {% if logged_in %}
     <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
@@ -772,12 +799,55 @@
 
                 <form onsubmit="app.weight.saveWeightLog(event)" class="space-y-3">
                     <div class="grid grid-cols-2 gap-2.5">
-                        <div>
+                        <div class="relative" id="weight-date-picker-wrap">
                             <label class="text-xs text-gray-500 ml-1">Date (DD/MM/YYYY)</label>
-                            <input type="text" id="weight-date-input" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric" required
-                                oninput="DateUtils.autoFormatDateInput(this)"
-                                class="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm mt-1 bg-gray-50">
+                            <div class="relative flex items-center mt-1">
+                                <input type="text" id="weight-date-input" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric" required
+                                    oninput="app.weight.onDateInputTyped(this)"
+                                    onfocus="app.weight.openWeightCalendar()"
+                                    class="w-full pl-3 pr-9 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-gray-50">
+                                <button type="button" onclick="app.weight.toggleWeightCalendar()" title="Choose from calendar"
+                                    class="absolute right-2 w-7 h-7 flex items-center justify-center rounded-lg text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 transition text-sm">
+                                    📅
+                                </button>
+                            </div>
+
+                            <!-- Interactive Weight Calendar Popover -->
+                            <div id="weight-calendar-popover" class="hidden absolute left-0 mt-2 w-72 bg-white border border-gray-200 rounded-2xl shadow-xl p-3.5 z-30 select-none">
+                                <div class="flex items-center justify-between mb-2.5">
+                                    <div class="flex items-center gap-0.5">
+                                        <button type="button" onclick="app.weight.changeWeightCalYear(-1)" title="Previous year"
+                                            class="w-6 h-6 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 text-xs font-bold">«</button>
+                                        <button type="button" onclick="app.weight.changeWeightCalMonth(-1)" title="Previous month"
+                                            class="w-6 h-6 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-bold">‹</button>
+                                    </div>
+
+                                    <span id="weight-cal-title" class="text-xs font-bold text-gray-800"></span>
+
+                                    <div class="flex items-center gap-0.5">
+                                        <button type="button" id="weight-cal-next-month" onclick="app.weight.changeWeightCalMonth(1)" title="Next month"
+                                            class="w-6 h-6 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-25 text-sm font-bold">›</button>
+                                        <button type="button" id="weight-cal-next-year" onclick="app.weight.changeWeightCalYear(1)" title="Next year"
+                                            class="w-6 h-6 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-25 text-xs font-bold">»</button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-gray-400 uppercase mb-1">
+                                    <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                                </div>
+
+                                <div id="weight-cal-days-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+
+                                <div class="mt-2.5 pt-2 border-t border-gray-100 flex justify-between items-center text-[11px] text-gray-400">
+                                    <span class="flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block"></span> Logged
+                                    </span>
+                                    <button type="button" onclick="app.weight.selectWeightCalDate(app.todayStr)"
+                                        class="text-indigo-600 font-semibold hover:underline">Today</button>
+                                </div>
+                            </div>
                         </div>
+
                         <div>
                             <label class="text-xs text-gray-500 ml-1">Weight (kg)</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="weight-kg-input" placeholder="e.g. 74,5" required
@@ -791,13 +861,66 @@
                 </form>
             </div>
 
-            <!-- Weight History List -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                <h3 class="font-bold text-gray-700 mb-3">Weight History</h3>
-                <div id="weight-history-list" class="space-y-2 max-h-72 overflow-y-auto">
-                    <p class="text-gray-400 text-sm text-center py-4">No weight entries yet.</p>
+            <!-- Apple Health Style Weight Chart -->
+            <div id="weight-chart-container" class="hidden bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <!-- Period Selector (Week / Month / Year / All) -->
+                <div id="weight-range-tabs" class="grid grid-cols-4 bg-gray-100 p-1 rounded-xl mb-3 text-xs font-bold">
+                    <button type="button" data-range="week" onclick="app.weight.setChartRange('week')"
+                        class="weight-range-btn py-1.5 rounded-lg transition text-gray-600">Week</button>
+                    <button type="button" data-range="month" onclick="app.weight.setChartRange('month')"
+                        class="weight-range-btn py-1.5 rounded-lg transition bg-white shadow-xs text-indigo-600">Month</button>
+                    <button type="button" data-range="year" onclick="app.weight.setChartRange('year')"
+                        class="weight-range-btn py-1.5 rounded-lg transition text-gray-600">Year</button>
+                    <button type="button" data-range="all" onclick="app.weight.setChartRange('all')"
+                        class="weight-range-btn py-1.5 rounded-lg transition text-gray-600">All</button>
                 </div>
+
+                <!-- Calendar Period Navigation + Dropdown (< 30 Nov – 6 Dec 2026 ▾ >) -->
+                <div id="weight-period-nav-wrap" class="relative mb-3 select-none">
+                    <div id="weight-period-nav" class="flex items-center justify-between bg-gray-50 px-2 py-1.5 rounded-xl border border-gray-100">
+                        <button type="button" id="weight-period-prev" onclick="app.weight.shiftChartPeriod(-1)"
+                            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-white hover:text-indigo-600 font-bold text-base transition shrink-0">
+                            ‹
+                        </button>
+
+                        <button type="button" id="weight-period-dropdown-btn" onclick="app.weight.togglePeriodDropdown()"
+                            class="flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold text-gray-700 hover:bg-white hover:text-indigo-600 transition">
+                            <span id="weight-chart-period-label">--</span>
+                            <span id="weight-period-chevron" class="text-[10px] text-gray-400 transition-transform duration-150">▾</span>
+                        </button>
+
+                        <button type="button" id="weight-period-next" onclick="app.weight.shiftChartPeriod(1)" disabled
+                            class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-600 hover:bg-white hover:text-indigo-600 disabled:opacity-25 disabled:pointer-events-none font-bold text-base transition shrink-0">
+                            ›
+                        </button>
+                    </div>
+
+                    <!-- Dropdown List of Weeks / Months / Years -->
+                    <div id="weight-period-dropdown"
+                        class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl max-h-60 overflow-y-auto z-30 divide-y divide-gray-100">
+                    </div>
+                </div>
+
+                <!-- Period Average / Selected Point Header -->
+                <div class="flex items-baseline justify-between mb-2">
+                    <div>
+                        <span id="weight-chart-top-label" class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Average</span>
+                        <div class="flex items-baseline gap-2">
+                            <span id="weight-chart-active-val" class="text-2xl font-extrabold text-gray-800">-- kg</span>
+                            <span id="weight-chart-active-date" class="text-xs font-medium text-gray-400"></span>
+                            <button type="button" id="weight-chart-delete-btn" onclick="app.weight.deleteSelectedChartPoint()"
+                                title="Delete this weight entry"
+                                class="hidden text-[11px] font-semibold text-red-400 hover:text-red-600 px-1.5 py-0.5 rounded-md hover:bg-red-50 transition">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                    <span id="weight-chart-range" class="text-xs font-semibold text-gray-400 text-right"></span>
+                </div>
+
+                <div id="weight-chart-svg-wrap" class="w-full h-44 select-none touch-pan-y"></div>
             </div>
+            
             <!-- Apple Health Sync Card -->
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
                 <div class="flex items-center justify-between mb-1.5">
