@@ -26,12 +26,14 @@ class CalorieAdviceText(BaseModel):
 
 # Prompt templates (whitespace kept identical to the original prompts)
 FOOD_SEARCH_PROMPT = """
-    You are an expert nutritionist. The user searches for: "{query}" (the query may be in English or Romanian).
-    Provide 1 to 4 relevant food items in English (keep local brand names if applicable, e.g., "Zuzu Greek Yogurt 10%").
+    You are an expert nutritionist. The user searches for: "{query}".
+    The query may be in Romanian (with or without diacritics: ă, â, î, ș, ț), English, or mixed.
+    Understand Romanian everyday foods, traditional Romanian dishes (e.g. "sarmale", "ciorba de burta", "ciorba de vacuta", "mamaliga cu branza", "mici", "telemea", "cascaval", "covrig cu susan", "zacusca", "paine integrala", "oua ochiuri", "piept de pui"), and Romanian supermarket brands (e.g. Zuzu, Napolact, Olympus, Covalact, Albalact, Hochland, Cris-Tim, Vel Pitar, Boromir).
+    Provide 1 to 4 relevant food items in English (keep local brand names or recognizable Romanian dish names if applicable, e.g., "Zuzu Greek Yogurt 10%", "Sarmale (Stuffed Cabbage Rolls)").
     Strict rules:
     - 'name': clean food name in English (e.g., "Whole Milk", "Medium Banana", "Espresso").
     - 'portion': natural serving unit in English WITH weight/volume in parentheses.
-      * FOR DRINKS / LIQUIDS (milk, juice, coffee, tea, soda, broth, etc.), ALWAYS use 'ml' (e.g., "1 cup (~240ml)", "1 glass (~250ml)", "100ml").
+      * FOR DRINKS / LIQUIDS (milk, juice, coffee, tea, soda, broth, ciorba, soup, etc.), ALWAYS use 'ml' (e.g., "1 cup (~240ml)", "1 glass (~250ml)", "1 bowl (~350ml)", "100ml").
       * FOR SOLID FOODS, ALWAYS use 'g' (e.g., "1 piece (~120g)", "1 slice (~35g)", "100g").
     - 'kcal': exact calories FOR THAT PORTION.
     - 'protein', 'fat', 'carbs', 'fiber': grams FOR THAT EXACT PORTION (rounded to 1 decimal).
