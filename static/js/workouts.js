@@ -9,6 +9,9 @@ class WorkoutLog {
         this.matches = [];
         this.selected = null;
         this.expandedIds = new Set();
+        this.lastTimeTimer = null;
+        this.lastTimeRequest = 0;
+        this.lastSets = null;
     }
 
     // Escape user-entered text before inserting it as HTML
@@ -86,12 +89,64 @@ class WorkoutLog {
 
     previousSummaryHtml(comparison) {
         if (!comparison || !comparison.prev_sets || comparison.prev_sets.length === 0) return '';
-        const [y, m, d] = comparison.prev_date.split('-');
+        return this.lastTimeHtml('Previous', comparison.prev_date, comparison.prev_sets, 'mb-2');
+    }
+
+    lastTimeHtml(label, prevDate, prevSets, extraClass = '') {
+        const [y, m, d] = prevDate.split('-');
         const dateLabel = `${d}/${m}/${y}`;
-        const setsText = comparison.prev_sets
+        const setsText = prevSets
             .map(s => `${s.reps}×${s.weight_kg}kg`)
             .join(' • ');
-        return `<p class="text-[11px] text-gray-500 mb-2">Previous (${dateLabel}): <span class="font-semibold">${WorkoutLog.escapeHtml(setsText)}</span></p>`;
+        return `<p class="text-[11px] text-gray-500 ${extraClass}">${label} (${dateLabel}), ${prevSets.length} ${prevSets.length === 1 ? 'set' : 'sets'}: <span class="font-semibold">${WorkoutLog.escapeHtml(setsText)}</span></p>`;
+    }
+
+    // Shows the sets and kg from the last time the typed exercise was logged
+    scheduleLastTime() {
+        clearTimeout(this.lastTimeTimer);
+        this.lastTimeTimer = setTimeout(() => this.loadLastTime(), 250);
+    }
+
+    async loadLastTime() {
+        const box = document.getElementById('workout-last-time');
+        const name = document.getElementById('workout-exercise-input').value.trim();
+        const requestId = ++this.lastTimeRequest;
+        if (name.length < 2) {
+            this.showLastTime(box, null);
+            return;
+        }
+
+        const url = `/api/workouts/previous?exercise=${encodeURIComponent(name)}&date=${encodeURIComponent(this.app.dates.selectedDate)}`;
+        const res = await ApiClient.get(url);
+        // A newer request (or a cleared input) makes this answer outdated
+        if (requestId !== this.lastTimeRequest) return;
+        const last = res.ok ? await res.json() : null;
+        if (requestId !== this.lastTimeRequest) return;
+
+        this.showLastTime(box, last && last.prev_sets && last.prev_sets.length > 0 ? last : null);
+    }
+
+    // Shows the date line and hints the previous reps and kg in the set boxes (null clears both)
+    showLastTime(box, last) {
+        this.lastSets = last ? last.prev_sets : null;
+        if (last) {
+            box.innerHTML = this.lastTimeHtml('Last time', last.prev_date, last.prev_sets);
+            box.classList.remove('hidden');
+        } else {
+            box.classList.add('hidden');
+        }
+        this.applySetPlaceholders();
+    }
+
+    // The last N sets of the previous log line up with the N rows here (same pairing the backend uses for the diffs)
+    applySetPlaceholders() {
+        const rows = document.querySelectorAll('#workout-set-rows .workout-set-row');
+        const offset = this.lastSets ? this.lastSets.length - rows.length : 0;
+        rows.forEach((row, i) => {
+            const prev = this.lastSets ? this.lastSets[i + offset] : null;
+            row.querySelector('.workout-set-reps').placeholder = prev ? `${prev.reps} reps` : 'Reps';
+            row.querySelector('.workout-set-kg').placeholder = prev ? `${prev.weight_kg} kg` : 'kg (0 = bodyweight)';
+        });
     }
 
     // Sets and the save button are only shown once an exercise name exists
@@ -108,6 +163,7 @@ class WorkoutLog {
         this.clearSelection();
         document.getElementById('exercise-suggestions').classList.add('hidden');
         this.updateSetsVisibility();
+        this.scheduleLastTime();
         input.focus();
     }
 
@@ -121,6 +177,7 @@ class WorkoutLog {
             this.clearSelection();
         }
         this.updateSetsVisibility();
+        this.scheduleLastTime();
 
         const query = input.value.trim();
         if (query.length < 2 || this.selected) {
@@ -151,6 +208,7 @@ class WorkoutLog {
         document.getElementById('workout-exercise-input').value = ex.name;
         document.getElementById('exercise-suggestions').classList.add('hidden');
         this.updateSetsVisibility();
+        this.scheduleLastTime();
 
         const thumb = document.getElementById('workout-selected-image');
         if (ex.image) {
@@ -200,6 +258,7 @@ class WorkoutLog {
         for (let i = rows.length; i > count; i--) {
             container.lastElementChild.remove();
         }
+        this.applySetPlaceholders();
     }
 
     setRowHtml(setNo, reps, kg) {
@@ -236,12 +295,14 @@ class WorkoutLog {
         const open = this.expandedIds.has(ex.id);
         const hasPrev = ex.comparison && Array.isArray(ex.comparison.prev_sets) && ex.comparison.prev_sets.length > 0;
         const prevBySetNo = new Map();
+        // The backend pairs the last N sets of each log (current set_no -> previous set_no)
+        const setMap = hasPrev ? (ex.comparison.set_map || {}) : {};
         if (hasPrev) {
             ex.comparison.prev_sets.forEach(ps => prevBySetNo.set(Number(ps.set_no), ps));
         }
 
         const setsHtml = ex.sets.map(s => {
-            const perSetBadges = hasPrev ? this.setProgressBadgesHtml(s, prevBySetNo.get(Number(s.set_no))) : '';
+            const perSetBadges = hasPrev ? this.setProgressBadgesHtml(s, prevBySetNo.get(Number(setMap[s.set_no]))) : '';
             return `
             <li class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-gray-100">
                 <span class="w-9 font-semibold text-gray-600 text-xs shrink-0">Set ${s.set_no}</span>
@@ -324,6 +385,7 @@ class WorkoutLog {
             this.clearSelection();
             this.resetSetRows();
             this.updateSetsVisibility();
+            this.scheduleLastTime();
             document.getElementById('workout-msg').classList.add('hidden');
             this.loadWorkouts();
         } else {

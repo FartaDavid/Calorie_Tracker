@@ -29,7 +29,7 @@ FOOD_SEARCH_PROMPT = """
     You are an expert nutritionist. The user searches for: "{query}".
     The query may be in Romanian (with or without diacritics: ă, â, î, ș, ț), English, or mixed.
     Understand Romanian everyday foods, traditional Romanian dishes (e.g. "sarmale", "ciorba de burta", "ciorba de vacuta", "mamaliga cu branza", "mici", "telemea", "cascaval", "covrig cu susan", "zacusca", "paine integrala", "oua ochiuri", "piept de pui"), and Romanian supermarket brands (e.g. Zuzu, Napolact, Olympus, Covalact, Albalact, Hochland, Cris-Tim, Vel Pitar, Boromir).
-    Provide 1 to 4 relevant food items in English (keep local brand names or recognizable Romanian dish names if applicable, e.g., "Zuzu Greek Yogurt 10%", "Sarmale (Stuffed Cabbage Rolls)").
+    Provide 1 to {max_results} relevant food items in English (keep local brand names or recognizable Romanian dish names if applicable, e.g., "Zuzu Greek Yogurt 10%", "Sarmale (Stuffed Cabbage Rolls)").
     Strict rules:
     - 'name': clean food name in English (e.g., "Whole Milk", "Medium Banana", "Espresso").
     - 'portion': natural serving unit in English WITH weight/volume in parentheses.
@@ -58,22 +58,25 @@ class GeminiService:
         self.client = genai.Client(api_key=api_key)
         self.model = model
 
-    def _generate_json(self, prompt, schema, temperature):
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=schema,
-                temperature=temperature
-            ),
+    def _generate_json(self, prompt, schema, temperature, thinking_level=None):
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=schema,
+            temperature=temperature
         )
+        if thinking_level:
+            config.thinking_config = types.ThinkingConfig(thinking_level=thinking_level)
+        response = self.client.models.generate_content(model=self.model, contents=prompt, config=config)
         return json.loads(response.text)
 
-    def suggest_foods(self, query):
-        """Raw food suggestions (list of dicts) for a search query."""
-        ai_data = self._generate_json(FOOD_SEARCH_PROMPT.format(query=query), SuggestionList, 0.2)
-        return ai_data.get('results', [])
+    def suggest_foods(self, query, max_results):
+        """Up to `max_results` food suggestions (list of dicts) for a search query."""
+        # Minimal thinking: this is a lookup, and reasoning time only slows the search down
+        ai_data = self._generate_json(
+            FOOD_SEARCH_PROMPT.format(query=query, max_results=max_results),
+            SuggestionList, 0.2, thinking_level=types.ThinkingLevel.MINIMAL
+        )
+        return ai_data.get('results', [])[:max_results]
 
     def calorie_advice(self, age, height_cm, weight_kg, gender, activity_level, estimate):
         """Parsed advice dict ({'advice': ...}) for an EnergyEstimate."""

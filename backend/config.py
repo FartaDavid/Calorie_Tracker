@@ -8,6 +8,7 @@ class Config:
     SESSION_LIFETIME = timedelta(days=30)
 
     GEMINI_MODEL = 'gemini-3.5-flash-lite'
+    MAX_AI_FOOD_RESULTS = 7
 
     DEFAULT_DAILY_GOAL = 2000
     THEME_MODES = ('light', 'dark')

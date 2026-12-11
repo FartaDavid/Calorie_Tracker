@@ -10,6 +10,7 @@ class WorkoutController(Controller):
     ROUTES = [
         ('/api/workouts', 'get_workouts', ['GET']),
         ('/api/workouts', 'add_workout', ['POST']),
+        ('/api/workouts/previous', 'get_previous', ['GET']),
         ('/api/workouts/<int:id_workout>', 'delete_workout', ['DELETE']),
         ('/api/workout_sets/<int:id_set>', 'update_set', ['PATCH']),
     ]
@@ -24,23 +25,36 @@ class WorkoutController(Controller):
         rounded = round(float(val), 1)
         return int(rounded) if rounded.is_integer() else rounded
 
+    @staticmethod
+    def _align_last_sets(current_sets, prev_rows):
+        """Pair the last N sets of each log, where N is the smaller set count.
+
+        With 3 sets today and 4 last time, today's sets 1-3 are paired with last time's sets 2-4.
+        Returns a list of (current_set, (prev_set_no, prev_reps, prev_weight_kg)).
+        """
+        count = min(len(current_sets), len(prev_rows))
+        if count == 0:
+            return []
+        return list(zip(current_sets[-count:], prev_rows[-count:]))
+
     @classmethod
     def _compare_with_previous(cls, current_sets, prev_date, prev_rows):
         if not current_sets or not prev_rows:
             return None
 
-        curr_max_kg = max(s['weight_kg'] for s in current_sets)
-        prev_max_kg = max(r[2] for r in prev_rows)
+        pairs = cls._align_last_sets(current_sets, prev_rows)
+
+        curr_max_kg = max(cur['weight_kg'] for cur, _ in pairs)
+        prev_max_kg = max(prev[2] for _, prev in pairs)
 
         if curr_max_kg != prev_max_kg:
             weight_diff = cls._format_number(curr_max_kg - prev_max_kg)
         else:
             # Dacă greutatea maximă a rămas aceeași, luăm diferența reală de pe seturile modificate (fără împărțire la 3)
-            prev_by_set = {r[0]: r[2] for r in prev_rows}
             set_diffs = [
-                s['weight_kg'] - prev_by_set[s['set_no']]
-                for s in current_sets
-                if s['set_no'] in prev_by_set and s['weight_kg'] != prev_by_set[s['set_no']]
+                cur['weight_kg'] - prev[2]
+                for cur, prev in pairs
+                if cur['weight_kg'] != prev[2]
             ]
             if set_diffs and all(d > 0 for d in set_diffs):
                 weight_diff = cls._format_number(max(set_diffs))
@@ -49,8 +63,8 @@ class WorkoutController(Controller):
             else:
                 weight_diff = 0
 
-        curr_total_reps = sum(s['reps'] for s in current_sets)
-        prev_total_reps = sum(r[1] for r in prev_rows)
+        curr_total_reps = sum(cur['reps'] for cur, _ in pairs)
+        prev_total_reps = sum(prev[1] for _, prev in pairs)
         raw_reps_diff = curr_total_reps - prev_total_reps
 
         # Dacă a crescut greutatea, nu afișăm minus la repetări
@@ -61,13 +75,19 @@ class WorkoutController(Controller):
 
         return {
             'prev_date': prev_date,
-            'prev_sets': [
-                {'set_no': r[0], 'reps': r[1], 'weight_kg': cls._format_number(r[2])}
-                for r in prev_rows
-            ],
+            'prev_sets': cls._format_prev_sets(prev_rows),
+            # Which previous set each current set is compared with (current set_no -> previous set_no)
+            'set_map': {str(cur['set_no']): prev[0] for cur, prev in pairs},
             'weight_diff': weight_diff,
             'reps_diff': reps_diff,
         }
+
+    @classmethod
+    def _format_prev_sets(cls, prev_rows):
+        return [
+            {'set_no': r[0], 'reps': r[1], 'weight_kg': cls._format_number(r[2])}
+            for r in prev_rows
+        ]
 
     @staticmethod
     def _parse_set(raw, label):
@@ -127,6 +147,20 @@ class WorkoutController(Controller):
                 entry['comparison'] = self._compare_with_previous(entry['sets'], prev_date, prev_rows)
 
         return jsonify(list(exercises.values()))
+
+    @login_required([])
+    def get_previous(self):
+        """Sets from the last time this exercise was logged, shown while filling in the add form."""
+        exercise = (request.args.get('exercise') or '').strip()
+        if not exercise or len(exercise) > self.MAX_EXERCISE_LENGTH:
+            return jsonify(None)
+
+        target_date = self.requested_date(request.args.get('date'))
+        with self.db.session() as db:
+            prev_date, prev_rows = db.workouts.previous_sets(self.current_user(), exercise, target_date)
+        if not prev_rows:
+            return jsonify(None)
+        return jsonify({'prev_date': prev_date, 'prev_sets': self._format_prev_sets(prev_rows)})
 
     @login_required({'status': 'unauthorized'})
     def add_workout(self):

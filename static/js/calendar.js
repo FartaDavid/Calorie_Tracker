@@ -157,6 +157,7 @@ class DateNavigator {
             }
         } else if (this.app.views.currentActiveTab === 'workouts') {
             this.app.workouts.loadWorkouts();
+            this.app.workouts.loadLastTime();
         } else {
             this.app.meals.loadMeals();
         }

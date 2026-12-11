@@ -270,7 +270,10 @@ class HealthSyncRepository(Repository):
 
 
 class WorkoutRepository(Repository):
-    def previous_sets(self, username, exercise, target_date, before_id):
+    # Default `before_id` for previous_sets: any log on target_date counts as earlier
+    MAX_ID = 2**63 - 1
+
+    def previous_sets(self, username, exercise, target_date, before_id=MAX_ID):
             """Return (prev_date, [(set_no, reps, weight_kg), ...]) for the most recent earlier log of this exercise."""
             self.c.execute(
                 '''SELECT id, data

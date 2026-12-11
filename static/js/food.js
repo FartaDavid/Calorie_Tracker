@@ -8,6 +8,9 @@ class FoodSearch {
     constructor(app) {
         this.app = app;
         this.searchTimeout = null;
+        this.aiSearchTimeout = null;
+        this.searchRequest = 0;
+        this.searchResults = { saved: null, ai: null };
         this.selectedFood = null;
         this.currentPreviewPortions = 1;
         this.measureMode = 'serving';
@@ -22,6 +25,16 @@ class FoodSearch {
                 document.getElementById('suggestions-box').classList.add('hidden');
             }
         });
+    }
+
+    // Pause after the last keystroke before searching
+    static get SEARCH_DELAY_MS() {
+        return 250;
+    }
+
+    // Gemini waits longer than the saved foods, so a half-typed word does not get searched
+    static get AI_SEARCH_DELAY_MS() {
+        return 800;
     }
 
     static extractWeightInfo(portionStr) {
@@ -77,6 +90,8 @@ class FoodSearch {
 
     clearSearchInput() {
         clearTimeout(this.searchTimeout);
+        clearTimeout(this.aiSearchTimeout);
+        this.searchRequest++;
         document.getElementById('loading-spinner').classList.add('hidden');
         this.resetSelection();
         document.getElementById('food-name').focus();
@@ -84,6 +99,8 @@ class FoodSearch {
 
     handleSearch() {
         clearTimeout(this.searchTimeout);
+        clearTimeout(this.aiSearchTimeout);
+        this.searchRequest++;
         const query = document.getElementById('food-name').value.trim();
         const box = document.getElementById('suggestions-box');
         const clearBtn = document.getElementById('clear-search-btn');
@@ -108,53 +125,72 @@ class FoodSearch {
         }
 
         spinner.classList.remove('hidden');
-        this.searchTimeout = setTimeout(() => this.fetchFoodFromBackend(query), 550);
+        this.searchResults = { saved: null, ai: null };
+        const requestId = this.searchRequest;
+        this.searchTimeout = setTimeout(
+            () => this.fetchSuggestions(query, requestId, '/api/search', 'saved'), FoodSearch.SEARCH_DELAY_MS);
+        this.aiSearchTimeout = setTimeout(
+            () => this.fetchSuggestions(query, requestId, '/api/search/ai', 'ai'), FoodSearch.AI_SEARCH_DELAY_MS);
     }
 
-    async fetchFoodFromBackend(query) {
-        const box = document.getElementById('suggestions-box');
-        const spinner = document.getElementById('loading-spinner');
-        const clearBtn = document.getElementById('clear-search-btn');
+    // Saved foods and AI suggestions are fetched separately. Saved foods are shown as soon
+    // as they arrive; the AI suggestions are added below them. `requestId` identifies the
+    // keystroke that scheduled the fetch, so answers to an older search are dropped.
+    async fetchSuggestions(query, requestId, path, key) {
+        const isCurrent = () => requestId === this.searchRequest;
+        if (!isCurrent()) return;
 
+        let list = [];
         try {
-            const response = await ApiClient.get(`/api/search?q=${encodeURIComponent(query)}`);
-            const validProducts = await response.json();
-            spinner.classList.add('hidden');
-
-            if (document.getElementById('food-name').value.trim().length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                return;
-            }
-
-            if (validProducts.length === 0) {
-                box.innerHTML = `<div class="p-3 text-xs text-gray-500 text-center">No match found. Try describing it differently.</div>`;
-                box.classList.remove('hidden');
-                return;
-            }
-
-            box.innerHTML = validProducts.map(product => `
-                <div onclick='app.food.selectFoodItem(${JSON.stringify(product)})' 
-                     class="px-4 py-3 hover:bg-indigo-50 cursor-pointer text-sm transition">
-                    <div class="flex justify-between items-center">
-                        <p class="font-semibold text-gray-800 pr-2">${product.name}</p>
-                        <span class="text-indigo-600 font-bold text-xs whitespace-nowrap bg-indigo-50 px-2 py-0.5 rounded-md">${product.kcal} kcal</span>
-                    </div>
-                    <div class="flex justify-between items-center mt-1 text-[11px] text-gray-400">
-                        <span>${product.portion}</span>
-                        <span>P: ${product.protein}g • C: ${product.carbs}g • F: ${product.fat}g • Fib: ${product.fiber}g</span>
-                    </div>
-                </div>
-            `).join('');
-
-            box.classList.remove('hidden');
+            const response = await ApiClient.get(`${path}?q=${encodeURIComponent(query)}`);
+            if (response.ok) list = await response.json();
         } catch (error) {
-            spinner.classList.add('hidden');
             console.error("Server error:", error);
+        }
+        if (!isCurrent()) return;
+
+        this.searchResults[key] = list;
+        const { saved, ai } = this.searchResults;
+        this.renderSuggestions(saved || [], ai || [], ai === null);
+        if (ai !== null) {
+            document.getElementById('loading-spinner').classList.add('hidden');
         }
     }
 
+    renderSuggestions(saved, ai, aiPending) {
+        const box = document.getElementById('suggestions-box');
+        const savedNames = new Set(saved.map(p => p.name.toLowerCase()));
+        const products = [...saved, ...ai.filter(p => !savedNames.has(p.name.toLowerCase()))];
+
+        if (products.length === 0) {
+            box.innerHTML = aiPending
+                ? `<div class="p-3 text-xs text-gray-500 text-center">Searching...</div>`
+                : `<div class="p-3 text-xs text-gray-500 text-center">No match found. Try describing it differently.</div>`;
+            box.classList.remove('hidden');
+            return;
+        }
+
+        const items = products.map(product => `
+            <div onclick='app.food.selectFoodItem(${JSON.stringify(product)})' 
+                 class="px-4 py-3 hover:bg-indigo-50 cursor-pointer text-sm transition">
+                <div class="flex justify-between items-center">
+                    <p class="font-semibold text-gray-800 pr-2">${product.name}</p>
+                    <span class="text-indigo-600 font-bold text-xs whitespace-nowrap bg-indigo-50 px-2 py-0.5 rounded-md">${product.kcal} kcal</span>
+                </div>
+                <div class="flex justify-between items-center mt-1 text-[11px] text-gray-400">
+                    <span>${product.portion}</span>
+                    <span>P: ${product.protein}g • C: ${product.carbs}g • F: ${product.fat}g • Fib: ${product.fiber}g</span>
+                </div>
+            </div>
+        `).join('');
+        const pending = aiPending ? `<div class="p-2 text-[11px] text-gray-400 text-center">Looking for more suggestions...</div>` : '';
+
+        box.innerHTML = items + pending;
+        box.classList.remove('hidden');
+    }
+
     selectFoodItem(product) {
+        this.searchRequest++; // a late AI answer must not reopen the list
         const cleanPortion = product.portion.replace('⭐ ', '');
         const weightInfo = FoodSearch.extractWeightInfo(cleanPortion);
 
@@ -255,6 +291,7 @@ class FoodSearch {
     }
 
     resetSelection() {
+        this.searchRequest++;
         this.selectedFood = null;
         this.currentPreviewPortions = 1;
         this.measureMode = 'serving';
