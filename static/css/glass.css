@@ -71,6 +71,28 @@ body.glass-ui::before {
     body.glass-ui::before { animation: none; }
 }
 
+/* ---------- iPhone: let the background run under the status bar (clock / battery) ----------
+   Needs viewport-fit=cover and status-bar-style=black-translucent in index.html. The status
+   bar text is always white in that mode, so a soft dark scrim keeps it readable on the light
+   theme. env() is 0 on devices without a notch/status-bar inset, so this is a no-op there. */
+body.glass-ui::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 100;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(20, 20, 50, 0.38), rgba(20, 20, 50, 0));
+}
+html body.glass-ui .app-shell {
+    padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+html body.glass-ui { padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px)); }
+
 /* ---------- Main glass surfaces (cards, tab bar, date bar) ---------- */
 html body.glass-ui :is(
     .app-shell > .bg-white,
