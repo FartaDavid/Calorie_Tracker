@@ -31,6 +31,7 @@ class AppearanceSettings {
         document.documentElement.style.setProperty('--accent', hex);
         document.documentElement.style.setProperty('--accent-hover', hoverHex);
         document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.12)`);
+        document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.45)`);
         document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.30)`);
 
         localStorage.setItem('tracker_accent_color', hex);

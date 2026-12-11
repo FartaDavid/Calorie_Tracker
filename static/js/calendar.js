@@ -150,16 +150,25 @@ class DateNavigator {
 
     refreshActiveDateViews() {
         this.updateDateUI();
-        if (this.app.views.currentActiveTab === 'friends') {
+        const views = this.app.views;
+        const tab = views.currentActiveTab;
+        const showAll = views.isDesktop;
+
+        if (showAll || tab === 'friends') {
             this.app.friends.loadFriendsList();
             if (this.app.friends.selectedFriendUsername) {
                 this.app.friends.viewFriendProgress(this.app.friends.selectedFriendUsername);
             }
-        } else if (this.app.views.currentActiveTab === 'workouts') {
+        }
+        if (showAll || tab === 'workouts') {
             this.app.workouts.loadWorkouts();
             this.app.workouts.loadLastTime();
-        } else {
+        }
+        if (showAll || (tab !== 'friends' && tab !== 'workouts')) {
             this.app.meals.loadMeals();
+        }
+        if (showAll) {
+            document.getElementById('weight-date-input').value = DateUtils.isoToEU(this.selectedDate);
         }
     }
 

@@ -5,6 +5,29 @@ class ViewManager {
         this.app = app;
         this.currentActiveTab = 'tracker';
         this.lastMainTab = 'tracker';
+
+        // On wide screens every panel is shown at once (see the .dashboard CSS in index.html),
+        // so data for all panels has to be loaded instead of just the active tab's.
+        this.desktopQuery = window.matchMedia('(min-width: 1024px)');
+        this.desktopQuery.addEventListener('change', () => this.switchView(this.currentActiveTab));
+    }
+
+    get isDesktop() {
+        return this.desktopQuery.matches;
+    }
+
+    loadAllViews() {
+        document.getElementById('date-nav-container').classList.remove('hidden');
+        document.getElementById('weight-date-input').value = DateUtils.isoToEU(this.app.dates.selectedDate);
+        this.app.meals.loadMeals();
+        this.app.workouts.loadWorkouts();
+        this.app.friends.loadFriendsList();
+        if (this.app.friends.selectedFriendUsername) {
+            this.app.friends.viewFriendProgress(this.app.friends.selectedFriendUsername);
+        }
+        this.app.profile.loadProfileDetails();
+        this.app.weight.loadWeightHistory();
+        this.app.health.loadHealthToken();
     }
 
     toggleSettingsView() {
@@ -46,6 +69,11 @@ class ViewManager {
             settingsBtn.className = 'text-xs bg-indigo-600 text-white border border-indigo-200 font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-xs';
         } else {
             settingsBtn.className = 'text-xs bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-2xs';
+        }
+
+        if (this.isDesktop) {
+            this.loadAllViews();
+            return;
         }
 
         const dateNav = document.getElementById('date-nav-container');

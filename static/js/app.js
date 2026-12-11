@@ -37,14 +37,19 @@ class TrackerApp {
     // Initialize UI
     init() {
         this.dates.updateDateUI();
-        this.meals.loadMeals();
-        this.friends.loadFriendsList();
         this.workouts.init();
         this.exercises.load();
+        if (this.views.isDesktop) {
+            this.views.loadAllViews();
+        } else {
+            this.meals.loadMeals();
+            this.friends.loadFriendsList();
+        }
     }
 
     applyMacroTargetsToUI(targets) {
         if (!targets) return;
+        const changed = JSON.stringify(targets) !== JSON.stringify(this.macroTargets);
         this.macroTargets = targets;
         document.getElementById('target-protein').innerText = targets.protein;
         document.getElementById('target-carbs').innerText = targets.carbs;
@@ -55,5 +60,8 @@ class TrackerApp {
         document.getElementById('profile-macro-carbs').innerText = targets.carbs;
         document.getElementById('profile-macro-fat').innerText = targets.fat;
         document.getElementById('profile-macro-fiber').innerText = targets.fiber;
+
+        // Tracker and Profile are visible together on desktop, so refresh the tracker's macro bars
+        if (changed && this.views.isDesktop) this.meals.loadMeals();
     }
 }

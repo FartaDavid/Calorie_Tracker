@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/icon.png">
     <link rel="icon" type="image/png" href="/static/icon.png">
-    <meta name="apple-mobile-web-app-title" content="Calories">
+    <meta name="apple-mobile-web-app-title" content="Calorie Tracker">
     <style>
         :root {
             --accent: #4f46e5;
@@ -162,6 +162,7 @@
             color: #ffffff !important;
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
     {% if logged_in %}
     <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
     <script src="{{ url_for('static', filename='js/appearance.js') }}"></script>
@@ -180,9 +181,9 @@
     <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
     {% endif %}
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans pb-12 transition-colors duration-200">
+<body class="glass-ui bg-gray-50 text-gray-800 font-sans pb-12 transition-colors duration-200">
 
-    <div class="max-w-md mx-auto p-4">
+    <div class="max-w-md mx-auto p-4 app-shell{% if logged_in %} dashboard{% endif %}">
 
         {% if not logged_in %}
         <!-- LOGIN / REGISTER SCREEN -->
@@ -314,6 +315,9 @@
             </div>
         </div>
 
+        <!-- Desktop (>=1024px): three columns with every panel visible. Below that, only the active tab shows. -->
+        <div class="dash-grid">
+        <div class="dash-col">
         <!-- ==================== VIEW 1: CALORIE & MACRO TRACKER ==================== -->
         <div id="tracker-view">
             <!-- Daily Summary Card -->
@@ -488,6 +492,81 @@
             </div>
         </div>
 
+        <!-- ==================== VIEW 4: APPEARANCE & THEME SETTINGS ==================== -->
+        <div id="settings-view" class="hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base">Appearance Settings</h3>
+                        <p class="text-xs text-gray-400">Saved automatically to your account</p>
+                    </div>
+                    <button type="button" id="settings-done-btn" onclick="app.views.closeSettingsView()"
+                        class="text-xs bg-indigo-50 text-indigo-600 font-semibold px-3 py-1.5 rounded-xl hover:bg-indigo-100 transition">
+                        Done
+                    </button>
+                </div>
+
+                <!-- Dark Mode / Light Mode Switch -->
+                <div class="mb-5">
+                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Theme Mode</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="theme-light-btn" onclick="app.appearance.setThemeMode('light')"
+                            class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
+                            <span>☀</span> Light Mode
+                        </button>
+                        <button type="button" id="theme-dark-btn" onclick="app.appearance.setThemeMode('dark')"
+                            class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
+                            <span>🌙</span> Dark Mode
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Accent Color Presets + Custom Picker -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Accent Color</label>
+                        <button type="button" onclick="app.appearance.setAccentColor('#4f46e5')" class="text-[11px] text-indigo-600 font-semibold hover:underline">
+                            Reset Default
+                        </button>
+                    </div>
+
+                    <!-- Default Presets -->
+                    <div class="grid grid-cols-6 gap-2 mb-4" id="accent-presets-grid">
+                        <button type="button" data-color="#4f46e5" onclick="app.appearance.setAccentColor('#4f46e5')" title="Indigo Blue (Default)"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #4f46e5;"></button>
+                        <button type="button" data-color="#059669" onclick="app.appearance.setAccentColor('#059669')" title="Emerald"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #059669;"></button>
+                        <button type="button" data-color="#e11d48" onclick="app.appearance.setAccentColor('#e11d48')" title="Rose"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #e11d48;"></button>
+                        <button type="button" data-color="#d97706" onclick="app.appearance.setAccentColor('#d97706')" title="Amber"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #d97706;"></button>
+                        <button type="button" data-color="#7c3aed" onclick="app.appearance.setAccentColor('#7c3aed')" title="Violet"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #7c3aed;"></button>
+                        <button type="button" data-color="#0891b2" onclick="app.appearance.setAccentColor('#0891b2')" title="Cyan"
+                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
+                            style="background-color: #0891b2;"></button>
+                    </div>
+
+                    <!-- Custom Any-Color Picker -->
+                    <label class="flex items-center justify-between bg-gray-50 px-3.5 py-2.5 rounded-xl border border-gray-200 cursor-pointer hover:border-indigo-200 transition">
+                        <div>
+                            <p class="text-xs font-bold text-gray-700">Custom Color</p>
+                            <p id="custom-color-hex" class="text-[11px] text-gray-400 uppercase font-mono">#4F46E5</p>
+                        </div>
+                        <input type="color" id="custom-accent-picker" value="#4f46e5" oninput="app.appearance.setAccentColor(this.value)"
+                            class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent p-0">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        </div>
+        <div class="dash-col">
         <!-- ==================== VIEW: WORKOUT LOG ==================== -->
         <div id="workouts-view" class="hidden space-y-5">
             <!-- Log Exercise Form -->
@@ -665,6 +744,8 @@
             </div>
         </div>
 
+        </div>
+        <div class="dash-col">
         <!-- ==================== VIEW 3: USER PROFILE & WEIGHT LOG ==================== -->
         <div id="profile-view" class="hidden space-y-5">
             <!-- Profile Overview Card -->
@@ -957,77 +1038,7 @@
             </div>
         </div>
 
-        <!-- ==================== VIEW 4: APPEARANCE & THEME SETTINGS ==================== -->
-        <div id="settings-view" class="hidden space-y-5">
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h3 class="font-bold text-gray-800 text-base">Appearance Settings</h3>
-                        <p class="text-xs text-gray-400">Saved automatically to your account</p>
-                    </div>
-                    <button type="button" onclick="app.views.closeSettingsView()"
-                        class="text-xs bg-indigo-50 text-indigo-600 font-semibold px-3 py-1.5 rounded-xl hover:bg-indigo-100 transition">
-                        Done
-                    </button>
-                </div>
-
-                <!-- Dark Mode / Light Mode Switch -->
-                <div class="mb-5">
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Theme Mode</label>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button type="button" id="theme-light-btn" onclick="app.appearance.setThemeMode('light')"
-                            class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
-                            <span>☀</span> Light Mode
-                        </button>
-                        <button type="button" id="theme-dark-btn" onclick="app.appearance.setThemeMode('dark')"
-                            class="py-3 px-4 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition">
-                            <span>🌙</span> Dark Mode
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Accent Color Presets + Custom Picker -->
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Accent Color</label>
-                        <button type="button" onclick="app.appearance.setAccentColor('#4f46e5')" class="text-[11px] text-indigo-600 font-semibold hover:underline">
-                            Reset Default
-                        </button>
-                    </div>
-
-                    <!-- Default Presets -->
-                    <div class="grid grid-cols-6 gap-2 mb-4" id="accent-presets-grid">
-                        <button type="button" data-color="#4f46e5" onclick="app.appearance.setAccentColor('#4f46e5')" title="Indigo Blue (Default)"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #4f46e5;"></button>
-                        <button type="button" data-color="#059669" onclick="app.appearance.setAccentColor('#059669')" title="Emerald"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #059669;"></button>
-                        <button type="button" data-color="#e11d48" onclick="app.appearance.setAccentColor('#e11d48')" title="Rose"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #e11d48;"></button>
-                        <button type="button" data-color="#d97706" onclick="app.appearance.setAccentColor('#d97706')" title="Amber"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #d97706;"></button>
-                        <button type="button" data-color="#7c3aed" onclick="app.appearance.setAccentColor('#7c3aed')" title="Violet"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #7c3aed;"></button>
-                        <button type="button" data-color="#0891b2" onclick="app.appearance.setAccentColor('#0891b2')" title="Cyan"
-                            class="accent-swatch h-10 rounded-xl border-2 border-transparent transition transform hover:scale-105 shadow-xs"
-                            style="background-color: #0891b2;"></button>
-                    </div>
-
-                    <!-- Custom Any-Color Picker -->
-                    <label class="flex items-center justify-between bg-gray-50 px-3.5 py-2.5 rounded-xl border border-gray-200 cursor-pointer hover:border-indigo-200 transition">
-                        <div>
-                            <p class="text-xs font-bold text-gray-700">Custom Color</p>
-                            <p id="custom-color-hex" class="text-[11px] text-gray-400 uppercase font-mono">#4F46E5</p>
-                        </div>
-                        <input type="color" id="custom-accent-picker" value="#4f46e5" oninput="app.appearance.setAccentColor(this.value)"
-                            class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent p-0">
-                    </label>
-                </div>
-            </div>
+        </div>
         </div>
 
         <script>

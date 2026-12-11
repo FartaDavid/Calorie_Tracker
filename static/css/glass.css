@@ -1,0 +1,255 @@
+/* ==================== LIQUID GLASS THEME ====================
+   Loaded after the inline <style> in index.html. Every rule is scoped under
+   `body.glass-ui` so it wins over the Tailwind utilities and dark-mode overrides.
+   Light/dark differences live in the variables below, not in the rules. */
+
+body.glass-ui {
+    --glass-a: rgba(255, 255, 255, 0.68);
+    --glass-b: rgba(255, 255, 255, 0.32);
+    --glass-edge: rgba(255, 255, 255, 0.70);
+    --glass-edge-soft: rgba(255, 255, 255, 0.45);
+    --glass-highlight: rgba(255, 255, 255, 0.95);
+    --glass-shadow: 0 12px 40px rgba(55, 65, 140, 0.16), 0 2px 6px rgba(55, 65, 140, 0.06);
+    --glass-fill: rgba(255, 255, 255, 0.50);
+    --glass-fill-hover: rgba(255, 255, 255, 0.78);
+    --glass-track: rgba(100, 116, 150, 0.16);
+    --glass-input: rgba(255, 255, 255, 0.55);
+    --glass-pop: rgba(255, 255, 255, 0.86);
+    --glass-bg-base: #e9edf9;
+    --glass-blob-1: var(--accent-glow, rgba(79, 70, 229, 0.45));
+    --glass-blob-2: rgba(244, 114, 182, 0.42);
+    --glass-blob-3: rgba(56, 189, 248, 0.45);
+    --glass-blob-4: rgba(250, 204, 21, 0.30);
+}
+
+body.glass-ui.dark-mode {
+    --glass-a: rgba(51, 65, 100, 0.46);
+    --glass-b: rgba(20, 28, 52, 0.38);
+    --glass-edge: rgba(255, 255, 255, 0.16);
+    --glass-edge-soft: rgba(255, 255, 255, 0.09);
+    --glass-highlight: rgba(255, 255, 255, 0.30);
+    --glass-shadow: 0 14px 44px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+    --glass-fill: rgba(255, 255, 255, 0.07);
+    --glass-fill-hover: rgba(255, 255, 255, 0.16);
+    --glass-track: rgba(255, 255, 255, 0.12);
+    --glass-input: rgba(8, 12, 28, 0.45);
+    --glass-pop: rgba(22, 30, 54, 0.88);
+    --glass-bg-base: #070b16;
+    --glass-blob-1: var(--accent-glow, rgba(79, 70, 229, 0.45));
+    --glass-blob-2: rgba(190, 40, 120, 0.30);
+    --glass-blob-3: rgba(14, 116, 190, 0.34);
+    --glass-blob-4: rgba(120, 90, 10, 0.18);
+}
+
+/* ---------- Backdrop: colour blobs for the glass to refract ---------- */
+body.glass-ui,
+body.glass-ui.dark-mode {
+    background-color: var(--glass-bg-base) !important;
+    min-height: 100vh;
+}
+
+body.glass-ui::before {
+    content: "";
+    position: fixed;
+    inset: -12%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(42vmax 42vmax at 14% 8%, var(--glass-blob-1), transparent 70%),
+        radial-gradient(36vmax 36vmax at 88% 18%, var(--glass-blob-2), transparent 70%),
+        radial-gradient(46vmax 46vmax at 72% 92%, var(--glass-blob-3), transparent 70%),
+        radial-gradient(32vmax 32vmax at 8% 88%, var(--glass-blob-4), transparent 70%);
+    animation: glass-drift 28s ease-in-out infinite alternate;
+}
+
+@keyframes glass-drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(-3%, 2.5%, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.glass-ui::before { animation: none; }
+}
+
+/* ---------- Main glass surfaces (cards, tab bar, date bar) ---------- */
+html body.glass-ui :is(
+    .app-shell > .bg-white,
+    nav.bg-white,
+    #date-nav-container > .bg-white,
+    #tracker-view > .bg-white,
+    #workouts-view > .bg-white,
+    #friends-view > .bg-white,
+    #profile-view > .bg-white,
+    #settings-view > .bg-white
+) {
+    background: linear-gradient(135deg, var(--glass-a), var(--glass-b)) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    backdrop-filter: blur(26px) saturate(180%);
+    border: 1px solid var(--glass-edge) !important;
+    border-radius: 1.75rem;
+    /* Specular rim: bright top edge, faint bottom edge, soft inner glow */
+    box-shadow:
+        var(--glass-shadow),
+        inset 0 1.5px 0 var(--glass-highlight),
+        inset 0 -1px 0 var(--glass-edge-soft),
+        inset 0 0 22px rgba(255, 255, 255, 0.10);
+}
+
+/* Cards that keep an accent border (command box, friend panel, incoming requests) */
+html body.glass-ui :is(#tracker-view, #friends-view) > :is(#food-command-box, #friend-progress-panel, #incoming-friends-card) {
+    border-color: var(--accent-border) !important;
+}
+
+html body.glass-ui nav.bg-white { border-radius: 2rem; }
+html body.glass-ui nav.bg-white > button { border-radius: 1.5rem; }
+
+/* Popovers and dropdowns: blurrier and more opaque so text stays readable */
+html body.glass-ui :is(#calendar-popover, #weight-calendar-popover, #suggestions-box, #exercise-suggestions, #weight-period-dropdown) {
+    background: var(--glass-pop) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+    border: 1px solid var(--glass-edge) !important;
+    border-radius: 1.5rem;
+    box-shadow:
+        0 18px 50px rgba(30, 40, 100, 0.28),
+        inset 0 1.5px 0 var(--glass-highlight);
+}
+
+/* backdrop-filter makes each card its own stacking context, so a card holding a
+   dropdown must sit above the cards that follow it. */
+html body.glass-ui #date-nav-container { position: relative; z-index: 50; }
+html body.glass-ui #food-command-box { z-index: 30; }
+html body.glass-ui #workouts-view > .bg-white:has(#exercise-picker) { position: relative; z-index: 30; }
+html body.glass-ui #profile-view > .bg-white:has(#weight-date-picker-wrap) { position: relative; z-index: 40; }
+html body.glass-ui #weight-chart-container { position: relative; z-index: 30; }
+
+/* ---------- Nested surfaces (tiles, rows, small buttons): translucent, no blur ---------- */
+html body.glass-ui .bg-white:not(.rounded-full) {
+    background: var(--glass-fill) !important;
+    border-color: var(--glass-edge-soft) !important;
+}
+html body.glass-ui .bg-white\/80,
+html body.glass-ui .bg-white\/90 {
+    background: var(--glass-fill) !important;
+}
+html body.glass-ui .bg-gray-50:not(.rounded-full) {
+    background: var(--glass-fill) !important;
+    border-color: var(--glass-edge-soft) !important;
+}
+html body.glass-ui :is(.bg-gray-100, .bg-gray-200):not(.rounded-full) {
+    background: var(--glass-track) !important;
+}
+html body.glass-ui :is(.border-gray-100, .border-gray-200, .border-gray-200\/70) {
+    border-color: var(--glass-edge-soft) !important;
+}
+
+/* Hover on translucent buttons */
+html body.glass-ui :is(button, a).bg-white:not(.rounded-full):hover,
+html body.glass-ui :is(.hover\:bg-gray-50, .hover\:bg-gray-100, .hover\:bg-gray-200, .hover\:bg-gray-300, .hover\:bg-white):hover {
+    background: var(--glass-fill-hover) !important;
+}
+
+/* Light-mode macro tiles: tinted glass instead of flat pastel */
+html body.glass-ui:not(.dark-mode) .bg-blue-50\/80    { background-color: rgba(59, 130, 246, 0.13) !important; }
+html body.glass-ui:not(.dark-mode) .bg-amber-50\/80   { background-color: rgba(245, 158, 11, 0.14) !important; }
+html body.glass-ui:not(.dark-mode) .bg-rose-50\/80    { background-color: rgba(244, 63, 94, 0.12) !important; }
+html body.glass-ui:not(.dark-mode) .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.14) !important; }
+
+/* ---------- Inputs ---------- */
+html body.glass-ui :is(input:not([type="color"]):not([type="checkbox"]):not([type="radio"]), select),
+html body.glass-ui.dark-mode :is(input:not([type="color"]), select) {
+    background-color: var(--glass-input) !important;
+    border-color: var(--glass-edge) !important;
+    border-radius: 1rem;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+html body.glass-ui :is(input:not([type="color"]), select):focus,
+html body.glass-ui.dark-mode :is(input:not([type="color"]), select):focus {
+    background-color: var(--glass-fill-hover) !important;
+}
+html body.glass-ui.dark-mode :is(input:not([type="color"]), select):focus {
+    background-color: rgba(8, 12, 28, 0.7) !important;
+}
+
+/* ---------- Accent controls: glossy liquid buttons ---------- */
+html body.glass-ui .bg-indigo-600 {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(0, 0, 0, 0.08) 100%);
+}
+html body.glass-ui :is(button, a).bg-indigo-600 {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow:
+        0 6px 18px var(--accent-glow, rgba(79, 70, 229, 0.4)),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.10);
+}
+html body.glass-ui :is(button, a).bg-indigo-600:active { transform: scale(0.98); }
+
+/* Header buttons become small glass pills */
+html body.glass-ui header :is(button, a) {
+    border-radius: 9999px;
+    border: 1px solid var(--glass-edge) !important;
+    background: var(--glass-fill) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(40, 50, 120, 0.10);
+}
+html body.glass-ui header :is(button, a):hover {
+    background: var(--glass-fill-hover) !important;
+}
+html body.glass-ui header button.bg-indigo-600 {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.06) 50%), var(--accent) !important;
+    color: #fff;
+}
+
+/* Fallback when backdrop-filter is unavailable: make surfaces more opaque */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    body.glass-ui { --glass-a: rgba(255, 255, 255, 0.92); --glass-b: rgba(255, 255, 255, 0.85); --glass-pop: rgba(255, 255, 255, 0.98); }
+    body.glass-ui.dark-mode { --glass-a: rgba(30, 41, 59, 0.95); --glass-b: rgba(20, 28, 52, 0.95); --glass-pop: rgba(22, 30, 54, 0.98); }
+}
+
+/* ==================== DESKTOP: ALL PANELS ON ONE PAGE ====================
+   Below 1024px the tabs behave as before. */
+@media (min-width: 1024px) {
+    html body.glass-ui .app-shell.dashboard {
+        max-width: 1500px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    /* Tab bar and Settings button are redundant when everything is visible */
+    html body.glass-ui .app-shell.dashboard nav.bg-white,
+    html body.glass-ui #header-settings-btn,
+    html body.glass-ui #settings-done-btn {
+        display: none !important;
+    }
+
+    html body.glass-ui #date-nav-container {
+        display: block !important;
+        max-width: 26rem;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .dashboard .dash-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .dashboard .dash-col {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        min-width: 0;
+    }
+
+    #tracker-view,
+    #workouts-view,
+    #friends-view,
+    #profile-view,
+    #settings-view {
+        display: block !important;
+    }
+}

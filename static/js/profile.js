@@ -80,6 +80,7 @@ class ProfileManager {
             }
             this.showMessage('Profile, calorie goal & macro targets updated!', 'bg-emerald-50 text-emerald-700 text-xs p-2.5 rounded-xl mb-3 font-medium');
             this.loadProfileDetails();
+            if (this.app.views.isDesktop) this.app.meals.loadMeals();
         } else {
             this.showMessage(result.message || 'Could not save profile.', 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium');
         }
