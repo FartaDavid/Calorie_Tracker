@@ -78,8 +78,8 @@ class MealController(Controller):
                     db.meals.update_by_weight(id_meal, username, base_name, nutrients,
                                               round(multiplier, 3), round(new_weight, 2), unit)
                 else:
-                    # Switching without a count keeps the same amount, expressed in servings
-                    new_portions = float(data['portions']) if 'portions' in data else current_portions
+                    # Switching without a count converts the amount to whole servings (at least 1)
+                    new_portions = float(data['portions']) if 'portions' in data else max(1, int(current_portions + 0.5))
                     if not 0 < new_portions < 10000:
                         return jsonify({'status': 'error', 'message': 'Servings must be > 0'}), 400
 
