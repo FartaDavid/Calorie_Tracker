@@ -80,10 +80,19 @@ class NutritionCalculator:
         )
 
     @staticmethod
-    def base_weight_from_portion(base_portion):
+    def weight_from_portion(base_portion):
+        """(amount, unit) found in a portion label like '1 cup (~240ml)', or None if it has no g/ml."""
+        match = re.search(r'(\d+(?:\.\d+)?)\s*(g|ml)\b', base_portion or '', re.IGNORECASE)
+        if not match:
+            return None
+        amount = float(match.group(1))
+        return (amount, match.group(2).lower()) if amount > 0 else None
+
+    @classmethod
+    def base_weight_from_portion(cls, base_portion):
         """Grams/ml contained in a portion label like '1 cup (~240ml)'; defaults to 100."""
-        match = re.search(r'(\d+(?:\.\d+)?)\s*(g|ml)\b', base_portion, re.IGNORECASE)
-        return float(match.group(1)) if match else 100.0
+        found = cls.weight_from_portion(base_portion)
+        return found[0] if found else 100.0
 
     @staticmethod
     def scale_nutrients(kcal, protein, fat, carbs, fiber, multiplier):

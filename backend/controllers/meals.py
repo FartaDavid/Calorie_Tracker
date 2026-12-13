@@ -44,35 +44,49 @@ class MealController(Controller):
 
         return jsonify({'status': 'succes'})
 
-    # Update servings OR custom weight/volume in the daily log
+    # Change the amount of a logged food, as servings or as a custom weight/volume.
+    # Sending "measure_mode" switches between the two; the amount is converted if not given.
     @login_required({'status': 'unauthorized'})
     def update_portions(self, id_meal):
         data = request.json
         username = self.current_user()
 
-        with self.db.session() as db:
-            row = db.meals.get_portion_basis(id_meal, username)
-            if not row:
-                return jsonify({'status': 'not_found'}), 404
+        try:
+            with self.db.session() as db:
+                row = db.meals.get_portion_basis(id_meal, username)
+                if not row:
+                    return jsonify({'status': 'not_found'}), 404
 
-            base_name, base_portion, u_kcal, u_p, u_f, u_c, u_fib, measure_mode = row
+                base_name, base_portion, u_kcal, u_p, u_f, u_c, u_fib, current_mode, current_portions = row
+                mode = data.get('measure_mode', current_mode)
+                if mode not in ('serving', 'weight'):
+                    return jsonify({'status': 'error', 'message': 'Unknown measure mode'}), 400
 
-            if 'custom_weight' in data and measure_mode == 'weight':
-                new_weight = float(data.get('custom_weight', 0))
-                if new_weight <= 0:
-                    return jsonify({'status': 'error', 'message': 'Weight must be > 0'}), 400
+                if mode == 'weight':
+                    base_weight = self.nutrition.weight_from_portion(base_portion)
+                    if not base_weight:
+                        return jsonify({'status': 'error', 'message': 'This food has no weight to scale by'}), 400
+                    base_amount, unit = base_weight
 
-                base_weight = self.nutrition.base_weight_from_portion(base_portion)
-                multiplier = new_weight / base_weight
-                nutrients = self.nutrition.scale_nutrients(u_kcal, u_p, u_f, u_c, u_fib, multiplier)
-                db.meals.update_by_weight(id_meal, username, base_name, nutrients, round(multiplier, 3), new_weight)
-            else:
-                new_portions = float(data.get('portions', 1))
-                if new_portions <= 0:
-                    return jsonify({'status': 'error', 'message': 'Servings must be > 0'}), 400
+                    # Switching without a weight keeps the same amount, expressed in g/ml
+                    new_weight = float(data['custom_weight']) if 'custom_weight' in data else current_portions * base_amount
+                    if not 0 < new_weight < 100000:
+                        return jsonify({'status': 'error', 'message': 'Weight must be > 0'}), 400
 
-                nutrients = self.nutrition.scale_nutrients(u_kcal, u_p, u_f, u_c, u_fib, new_portions)
-                db.meals.update_by_servings(id_meal, username, base_name, nutrients, new_portions)
+                    multiplier = new_weight / base_amount
+                    nutrients = self.nutrition.scale_nutrients(u_kcal, u_p, u_f, u_c, u_fib, multiplier)
+                    db.meals.update_by_weight(id_meal, username, base_name, nutrients,
+                                              round(multiplier, 3), round(new_weight, 2), unit)
+                else:
+                    # Switching without a count keeps the same amount, expressed in servings
+                    new_portions = float(data['portions']) if 'portions' in data else current_portions
+                    if not 0 < new_portions < 10000:
+                        return jsonify({'status': 'error', 'message': 'Servings must be > 0'}), 400
+
+                    nutrients = self.nutrition.scale_nutrients(u_kcal, u_p, u_f, u_c, u_fib, new_portions)
+                    db.meals.update_by_servings(id_meal, username, base_name, nutrients, round(new_portions, 3))
+        except (TypeError, ValueError):
+            return jsonify({'status': 'error', 'message': 'Invalid amount'}), 400
 
         return jsonify({'status': 'updated'})
 

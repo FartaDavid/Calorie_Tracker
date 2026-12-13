@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 
 from .config import Config
+from .services.nutrition import NutritionCalculator
 
 
 @dataclass
@@ -81,6 +82,7 @@ class MealPresenter:
     @classmethod
     def own_meal(cls, l):
         """Row from MealRepository.list_for_day."""
+        weight = NutritionCalculator.weight_from_portion(l[14])
         return {
             'id': l[0],
             'name': cls._clean_name(l[9], l[1]),
@@ -93,7 +95,9 @@ class MealPresenter:
             'can_edit': l[8] > 0,
             'measure_mode': l[10] or 'serving',
             'custom_weight': int(l[11]) if l[11] == int(l[11]) else l[11],
-            'weight_unit': l[12] or 'g',
+            # Only foods whose portion states a g/ml amount can be switched to a custom weight
+            'has_weight': weight is not None,
+            'weight_unit': weight[1] if weight else (l[12] or 'g'),
             'meal_type': cls._stored_meal_type(l[13])
         }
 

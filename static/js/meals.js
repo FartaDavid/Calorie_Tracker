@@ -5,7 +5,7 @@ class MealLog {
     }
 
     async updateMealPortions(id, newPortions) {
-        if (newPortions < 1) return;
+        if (!(newPortions > 0)) return;
 
         await ApiClient.patchJson(`/api/update_portions/${id}`, { portions: newPortions });
         this.loadMeals();
@@ -19,9 +19,39 @@ class MealLog {
         this.loadMeals();
     }
 
+    // Switch a logged food between servings and g/ml; the amount stays the same
+    async switchMeasureMode(id, mode) {
+        await ApiClient.patchJson(`/api/update_portions/${id}`, { measure_mode: mode });
+        this.loadMeals();
+    }
+
+    // One button: pressing it switches between servings and g/ml
+    renderModeSwitch(item) {
+        if (!item.has_weight) return '';
+        const isWeight = item.measure_mode === 'weight';
+        const target = isWeight ? 'serving' : 'weight';
+        const active = 'bg-indigo-600 text-white';
+        const idle = 'text-gray-500';
+        return `
+        <button type="button" title="Switch to ${isWeight ? 'servings' : item.weight_unit}"
+            onclick="app.meals.switchMeasureMode(${item.id}, '${target}')"
+            class="h-8 flex items-center bg-gray-100 rounded-lg p-0.5 text-[10px] font-bold select-none">
+            <span class="w-9 h-full flex items-center justify-center rounded-md transition ${isWeight ? idle : active}">srv</span>
+            <span class="w-9 h-full flex items-center justify-center rounded-md transition ${isWeight ? active : idle}">${item.weight_unit}</span>
+        </button>`;
+    }
+
     async deleteFood(id) {
         await ApiClient.delete(`/api/delete/${id}`);
         this.loadMeals();
+    }
+
+    // Small pill using the same colors as the macro cards (protein blue, carbs amber, fat rose, fiber emerald)
+    renderMacroChip(label, grams, color) {
+        return `<span class="flex items-baseline justify-between gap-2 px-1.5 py-0.5 rounded-md bg-${color}-50/80 border border-${color}-100/70 text-[10px] leading-none">
+            <span class="font-bold text-${color}-700">${label}</span>
+            <span class="font-semibold text-gray-700">${grams}g</span>
+        </span>`;
     }
 
     renderSingleMealItem(item) {
@@ -36,29 +66,38 @@ class MealLog {
                     <span class="text-[11px] font-semibold text-gray-400">${item.weight_unit}</span>
                 </div>`;
             } else {
-                const pVal = Math.round(item.portions);
+                // Switching from grams can leave a fraction (e.g. 150g of a 100g serving = 1.5)
+                const pVal = +item.portions.toFixed(2);
                 rightControl = `
                 <div class="w-24 h-8 flex items-center justify-between bg-white border border-gray-200 rounded-lg px-1.5 select-none">
-                    <button onclick="app.meals.updateMealPortions(${item.id}, ${pVal - 1})" 
+                    <button onclick="app.meals.updateMealPortions(${item.id}, ${+(pVal - 1).toFixed(2)})" 
                         ${pVal <= 1 ? 'disabled' : ''}
                         class="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:text-indigo-600 disabled:opacity-30 font-bold text-xs">−</button>
                     <span class="text-center text-xs font-bold text-gray-700">${pVal}</span>
-                    <button onclick="app.meals.updateMealPortions(${item.id}, ${pVal + 1})" 
+                    <button onclick="app.meals.updateMealPortions(${item.id}, ${+(pVal + 1).toFixed(2)})" 
                         class="w-6 h-6 flex items-center justify-center rounded text-gray-500 hover:text-indigo-600 font-bold text-xs">+</button>
                 </div>`;
             }
+            rightControl = this.renderModeSwitch(item) + rightControl;
         }
 
         return `
         <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-gray-100">
             <div class="pr-2 flex-1 min-w-0">
                 <p class="font-medium text-sm text-gray-800 truncate">${item.name}</p>
-                <p class="text-xs text-indigo-600 font-semibold">${item.calories} kcal</p>
-                <p class="text-[11px] text-gray-400 mt-0.5">P: ${item.protein}g • C: ${item.carbs}g • F: ${item.fat}g • Fib: ${item.fiber}g</p>
+                <div class="grid grid-cols-2 gap-1 mt-1 w-max max-w-full">
+                    ${this.renderMacroChip('P', item.protein, 'blue')}
+                    ${this.renderMacroChip('C', item.carbs, 'amber')}
+                    ${this.renderMacroChip('F', item.fat, 'rose')}
+                    ${this.renderMacroChip('Fib', item.fiber, 'emerald')}
+                </div>
             </div>
-            <div class="flex items-center space-x-2 shrink-0">
-                ${rightControl}
-                <button onclick="app.meals.deleteFood(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-1.5 py-1">✕</button>
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+                <p class="text-indigo-600 font-extrabold text-lg leading-none">${item.calories} <span class="text-xs font-semibold">kcal</span></p>
+                <div class="flex items-center space-x-2">
+                    ${rightControl}
+                    <button onclick="app.meals.deleteFood(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-1.5 py-1">✕</button>
+                </div>
             </div>
         </div>`;
     }

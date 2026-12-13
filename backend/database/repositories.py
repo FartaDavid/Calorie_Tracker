@@ -119,24 +119,27 @@ class MealRepository(Repository):
 
     def get_portion_basis(self, meal_id, username):
         self.c.execute(
-            '''SELECT base_name, base_portion, unit_kcal, unit_protein, unit_fat, unit_carbs, unit_fiber, measure_mode 
+            '''SELECT base_name, base_portion, unit_kcal, unit_protein, unit_fat, unit_carbs, unit_fiber, measure_mode,
+                      portions
                FROM meals WHERE id = ? AND user = ?''',
             (meal_id, username)
         )
         return self.c.fetchone()
 
-    def update_by_weight(self, meal_id, username, name, nutrients, portions, custom_weight):
+    def update_by_weight(self, meal_id, username, name, nutrients, portions, custom_weight, weight_unit):
         self.c.execute(
             '''UPDATE meals 
-               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?, custom_weight = ?
+               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?,
+                   measure_mode = 'weight', custom_weight = ?, weight_unit = ?
                WHERE id = ? AND user = ?''',
-            (name, *nutrients, portions, custom_weight, meal_id, username)
+            (name, *nutrients, portions, custom_weight, weight_unit, meal_id, username)
         )
 
     def update_by_servings(self, meal_id, username, name, nutrients, portions):
         self.c.execute(
             '''UPDATE meals 
-               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?
+               SET aliment = ?, calories = ?, protein = ?, fat = ?, carbs = ?, fiber = ?, portions = ?,
+                   measure_mode = 'serving', custom_weight = 0
                WHERE id = ? AND user = ?''',
             (name, *nutrients, portions, meal_id, username)
         )
@@ -144,7 +147,7 @@ class MealRepository(Repository):
     def list_for_day(self, username, target_date):
         self.c.execute(
             '''SELECT id, aliment, calories, protein, fat, carbs, fiber, portions, unit_kcal, 
-                      base_name, measure_mode, custom_weight, weight_unit, meal_type 
+                      base_name, measure_mode, custom_weight, weight_unit, meal_type, base_portion
                FROM meals WHERE user = ? AND data = ? ORDER BY id ASC''',
             (username, target_date)
         )
