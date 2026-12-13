@@ -2,6 +2,17 @@
 class MealLog {
     constructor(app) {
         this.app = app;
+        // Ids of logged foods whose servings/grams controls are open (kept across re-renders)
+        this.expandedIds = new Set();
+    }
+
+    // Show/hide the servings/grams controls of one food
+    toggleControls(id) {
+        const panel = document.getElementById(`meal-controls-${id}`);
+        if (!panel) return;
+        const open = panel.classList.toggle('hidden') === false;
+        if (open) this.expandedIds.add(id);
+        else this.expandedIds.delete(id);
     }
 
     async updateMealPortions(id, newPortions) {
@@ -81,22 +92,25 @@ class MealLog {
             rightControl = this.renderModeSwitch(item) + rightControl;
         }
 
+        const open = this.expandedIds.has(item.id);
         return `
         <div class="bg-white p-2.5 rounded-xl border border-gray-100">
-            <div class="flex justify-between items-start gap-2">
-                <p class="flex-1 min-w-0 font-medium text-sm text-gray-800 leading-tight line-clamp-2 break-words">${item.name}</p>
-                <button onclick="app.meals.deleteFood(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-1.5 -my-0.5 py-1">✕</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2 mt-2 items-center">
-                <div class="grid grid-cols-2 gap-1">
-                    ${this.renderMacroChip('P', item.protein, 'blue')}
-                    ${this.renderMacroChip('C', item.carbs, 'amber')}
-                    ${this.renderMacroChip('F', item.fat, 'rose')}
-                    ${this.renderMacroChip('Fib', item.fiber, 'emerald')}
+            <div ${rightControl ? `onclick="app.meals.toggleControls(${item.id})" class="cursor-pointer"` : ''}>
+                <div class="flex justify-between items-start gap-2">
+                    <p class="flex-1 min-w-0 font-medium text-sm text-gray-800 leading-tight line-clamp-2 break-words">${item.name}</p>
+                    <button onclick="event.stopPropagation(); app.meals.deleteFood(${item.id})" class="text-red-400 hover:text-red-600 text-xs font-bold px-1.5 -my-0.5 py-1">✕</button>
                 </div>
-                <p class="text-indigo-600 font-extrabold text-2xl leading-none text-center">${item.calories}<span class="block text-xs font-semibold mt-0.5">kcal</span></p>
+                <div class="grid grid-cols-2 gap-2 mt-2 items-center">
+                    <div class="grid grid-cols-2 gap-1">
+                        ${this.renderMacroChip('P', item.protein, 'blue')}
+                        ${this.renderMacroChip('C', item.carbs, 'amber')}
+                        ${this.renderMacroChip('F', item.fat, 'rose')}
+                        ${this.renderMacroChip('Fib', item.fiber, 'emerald')}
+                    </div>
+                    <p class="text-indigo-600 font-extrabold text-2xl leading-none text-center">${item.calories}<span class="block text-xs font-semibold mt-0.5">kcal</span></p>
+                </div>
             </div>
-            ${rightControl ? `<div class="grid grid-cols-2 gap-2 mt-2">${rightControl}</div>` : ''}
+            ${rightControl ? `<div id="meal-controls-${item.id}" class="grid grid-cols-2 gap-2 mt-2 ${open ? '' : 'hidden'}">${rightControl}</div>` : ''}
         </div>`;
     }
 
