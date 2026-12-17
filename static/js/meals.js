@@ -16,13 +16,6 @@ class MealLog {
         else this.expandedIds.delete(id);
     }
 
-    // The "Edit" swipe action: close the swipe and open the amount controls
-    editFromSwipe(id) {
-        SwipeRows.closeAll();
-        const panel = document.getElementById(`meal-controls-${id}`);
-        if (panel && panel.classList.contains('hidden')) this.toggleControls(id);
-    }
-
     async updateMealPortions(id, newPortions) {
         if (!(newPortions > 0)) return;
 
@@ -114,9 +107,6 @@ class MealLog {
             <div ${rightControl ? `onclick="app.meals.toggleControls(${item.id})" class="cursor-pointer"` : ''}>
                 <div class="flex justify-between items-start gap-2">
                     <p class="flex-1 min-w-0 font-medium text-sm text-gray-800 leading-tight line-clamp-2 break-words">${item.name}</p>
-                    <button type="button" onclick="event.stopPropagation(); app.meals.deleteFood(${item.id})"
-                        data-hold data-hold-style="ring" data-hold-ms="700" data-hold-hint="Hold to delete" title="Hold to delete" aria-label="Delete (hold)"
-                        class="w-7 h-7 -my-1 -mr-1 flex items-center justify-center rounded-full text-red-400 hover:text-red-600 text-xs font-bold">✕</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 mt-2 items-center">
                     <div class="grid grid-cols-2 gap-1">
@@ -130,11 +120,7 @@ class MealLog {
             </div>
             ${rightControl ? `<div id="meal-controls-${item.id}" class="grid grid-cols-2 gap-2 mt-2 ${open ? '' : 'hidden'}">${rightControl}</div>` : ''}`;
 
-        const actions = [];
-        if (rightControl) {
-            actions.push({ icon: 'edit', label: 'Edit', kind: 'edit', title: 'Edit amount', onclick: `app.meals.editFromSwipe(${item.id})` });
-        }
-        actions.push({ icon: 'trash', label: 'Hold', title: 'Hold to delete', hold: true, hint: 'Hold to delete', onclick: `app.meals.deleteFood(${item.id})` });
+        const actions = [{ icon: 'trash', label: 'Hold', title: 'Hold to delete', hold: true, hint: 'Hold to delete', onclick: `app.meals.deleteFood(${item.id})` }];
 
         return SwipeRows.row({
             attrs: `data-meal-row="${item.id}"`,
