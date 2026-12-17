@@ -11,6 +11,9 @@ class FriendsManager {
         if (!res.ok) return;
         const data = await res.json();
 
+        // A row that is folding away finishes before the lists are redrawn
+        await Motion.settled();
+
         const dot = document.getElementById('friends-incoming-dot');
         if (data.incoming && data.incoming.length > 0) {
             dot.classList.remove('hidden');
@@ -46,38 +49,48 @@ class FriendsManager {
         } else {
             mutualList.innerHTML = data.mutual.map(f => {
                 const isSelected = this.selectedFriendUsername === f.username;
-                return `
-                <div class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer hover:border-indigo-200 ${isSelected ? 'bg-indigo-50/70 border-indigo-300' : 'bg-gray-50 border-gray-100'}">
+                const content = `
                     <div onclick="app.friends.viewFriendProgress('${f.username}')" class="flex items-center space-x-3 flex-1 min-w-0">
                         <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-extrabold text-sm flex items-center justify-center uppercase shrink-0">
                             ${f.username[0]}
                         </div>
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-gray-800 capitalize truncate">${f.username}</p>
-                            <p class="text-xs text-indigo-600 font-semibold">${f.calories} / ${f.daily_goal} kcal</p>
+                            <p class="text-xs text-indigo-600 font-semibold"><span data-odo="${f.calories}" data-odo-key="friend-${f.username}">${f.calories}</span> / ${f.daily_goal} kcal</p>
                         </div>
                     </div>
-                    <button type="button" onclick="app.friends.removeFriend('${f.username}')" title="Remove friend"
-                        class="text-red-400 hover:text-red-600 text-xs font-bold px-2 py-1.5 shrink-0">
+                    <button type="button" onclick="app.friends.removeFriend('${f.username}')" title="Hold to remove friend" aria-label="Remove friend (hold)"
+                        data-hold data-hold-style="ring" data-hold-ms="800" data-hold-hint="Hold to remove"
+                        class="w-8 h-8 flex items-center justify-center rounded-full text-red-400 hover:text-red-600 text-xs font-bold shrink-0">
                         ✕
-                    </button>
-                </div>`;
+                    </button>`;
+                return SwipeRows.row({
+                    attrs: `data-friend-row="${f.username}"`,
+                    contentClass: `flex items-center justify-between p-3 rounded-xl border transition cursor-pointer hover:border-indigo-200 ${isSelected ? 'bg-indigo-50/70 border-indigo-300' : 'bg-gray-50 border-gray-100'}`,
+                    content,
+                    actions: [{ icon: 'trash', label: 'Hold', title: 'Hold to remove friend', hold: true, hint: 'Hold to remove', onclick: `app.friends.removeFriend('${f.username}')` }]
+                });
             }).join('');
+            Odometer.hydrate(mutualList);
         }
 
         const outgoingCard = document.getElementById('outgoing-friends-card');
         const outgoingList = document.getElementById('outgoing-friends-list');
         if (data.outgoing && data.outgoing.length > 0) {
             outgoingCard.classList.remove('hidden');
-            outgoingList.innerHTML = data.outgoing.map(uname => `
-                <div class="flex items-center justify-between bg-gray-50 px-3.5 py-2 rounded-xl border border-gray-100">
+            outgoingList.innerHTML = data.outgoing.map(uname => SwipeRows.row({
+                attrs: `data-friend-row="${uname}"`,
+                contentClass: 'flex items-center justify-between bg-gray-50 px-3.5 py-2 rounded-xl border border-gray-100',
+                content: `
                     <span class="text-xs font-semibold text-gray-700 capitalize">${uname}</span>
                     <div class="flex items-center space-x-2">
                         <span class="text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full font-semibold">Pending</span>
-                        <button type="button" onclick="app.friends.removeFriend('${uname}')" class="text-gray-400 hover:text-red-500 text-xs font-bold px-1">✕</button>
-                    </div>
-                </div>
-            `).join('');
+                        <button type="button" onclick="app.friends.removeFriend('${uname}')" title="Hold to cancel request" aria-label="Cancel request (hold)"
+                            data-hold data-hold-style="ring" data-hold-ms="700" data-hold-hint="Hold to cancel"
+                            class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 text-xs font-bold">✕</button>
+                    </div>`,
+                actions: [{ icon: 'trash', label: 'Hold', title: 'Hold to cancel request', hold: true, hint: 'Hold to cancel', onclick: `app.friends.removeFriend('${uname}')` }]
+            })).join('');
         } else {
             outgoingCard.classList.add('hidden');
         }
@@ -128,6 +141,8 @@ class FriendsManager {
     }
 
     async removeFriend(uname) {
+        const row = document.querySelector(`[data-friend-row="${CSS.escape(uname)}"]`);
+        if (row) Motion.collapse(row);
         await ApiClient.postJson('/api/friends/remove', { username: uname });
         if (this.selectedFriendUsername === uname) {
             this.closeFriendProgress();
@@ -147,7 +162,7 @@ class FriendsManager {
         const data = await res.json();
 
         document.getElementById('friend-prog-title').innerText = `${data.username}'s Progress`;
-        document.getElementById('friend-goal-kcal').innerText = data.daily_goal;
+        Odometer.set('friend-goal-kcal', data.daily_goal);
 
         let totalKcal = 0, totalP = 0, totalC = 0, totalF = 0, totalFib = 0;
         data.meals.forEach(m => {
@@ -158,37 +173,37 @@ class FriendsManager {
             totalFib += m.fiber || 0;
         });
 
-        document.getElementById('friend-total-kcal').innerText = totalKcal;
+        Odometer.set('friend-total-kcal', totalKcal);
         const diff = data.daily_goal - totalKcal;
         const badge = document.getElementById('friend-kcal-badge');
         const bar = document.getElementById('friend-progress-bar');
 
         if (diff >= 0) {
-            badge.innerText = `${diff} kcal left`;
+            Odometer.labelled(badge, '', diff, ' kcal left');
             badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
             bar.className = 'bg-indigo-600 h-full transition-all duration-300';
         } else {
-            badge.innerText = `${Math.abs(diff)} kcal over`;
+            Odometer.labelled(badge, '', Math.abs(diff), ' kcal over');
             badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full bg-red-50 text-red-600';
             bar.className = 'bg-red-500 h-full transition-all duration-300';
         }
         bar.style.width = `${Math.min((totalKcal / (data.daily_goal || 1)) * 100, 100)}%`;
 
         const mt = data.macro_targets;
-        document.getElementById('friend-p-val').innerText = totalP.toFixed(1);
-        document.getElementById('friend-p-target').innerText = mt.protein;
+        Odometer.set('friend-p-val', totalP.toFixed(1));
+        Odometer.set('friend-p-target', mt.protein);
         document.getElementById('friend-p-bar').style.width = `${Math.min((totalP / (mt.protein || 1)) * 100, 100)}%`;
 
-        document.getElementById('friend-c-val').innerText = totalC.toFixed(1);
-        document.getElementById('friend-c-target').innerText = mt.carbs;
+        Odometer.set('friend-c-val', totalC.toFixed(1));
+        Odometer.set('friend-c-target', mt.carbs);
         document.getElementById('friend-c-bar').style.width = `${Math.min((totalC / (mt.carbs || 1)) * 100, 100)}%`;
 
-        document.getElementById('friend-f-val').innerText = totalF.toFixed(1);
-        document.getElementById('friend-f-target').innerText = mt.fat;
+        Odometer.set('friend-f-val', totalF.toFixed(1));
+        Odometer.set('friend-f-target', mt.fat);
         document.getElementById('friend-f-bar').style.width = `${Math.min((totalF / (mt.fat || 1)) * 100, 100)}%`;
 
-        document.getElementById('friend-fib-val').innerText = totalFib.toFixed(1);
-        document.getElementById('friend-fib-target').innerText = mt.fiber;
+        Odometer.set('friend-fib-val', totalFib.toFixed(1));
+        Odometer.set('friend-fib-target', mt.fiber);
         document.getElementById('friend-fib-bar').style.width = `${Math.min((totalFib / (mt.fiber || 1)) * 100, 100)}%`;
 
         const sectionsEl = document.getElementById('friend-meals-sections');

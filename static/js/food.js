@@ -15,6 +15,10 @@ class FoodSearch {
         this.currentPreviewPortions = 1;
         this.measureMode = 'serving';
         this.activeMealType = 'breakfast';
+
+        // The highlight in "By Serving / Custom" glides between its two options
+        this.modePill = new TabPill(document.getElementById('unit-mode-switch'), { items: ':scope > button' });
+        this.modePill.select(document.getElementById('mode-serving-btn'), false);
     }
 
     // Hide the suggestions dropdown when clicking outside the command box
@@ -22,7 +26,7 @@ class FoodSearch {
         document.addEventListener('click', (e) => {
             const container = document.getElementById('food-command-box');
             if (container && !container.contains(e.target)) {
-                document.getElementById('suggestions-box').classList.add('hidden');
+                Motion.closePop(document.getElementById('suggestions-box'));
             }
         });
     }
@@ -66,7 +70,8 @@ class FoodSearch {
         return cleanPortions === 1 ? scaledText : `${cleanPortions}x ${scaledText}`;
     }
 
-    openCommandBox(mealType) {
+    // `trigger` is the "+" button that was pressed: the box grows out of it
+    openCommandBox(mealType, trigger = null) {
         this.activeMealType = mealType;
         const labelObj = TrackerApp.MEAL_CATEGORIES.find(m => m.key === mealType);
         const labelText = labelObj ? labelObj.label : mealType;
@@ -75,17 +80,24 @@ class FoodSearch {
         document.getElementById('confirm-meal-btn-label').innerText = labelText;
 
         const cmdBox = document.getElementById('food-command-box');
-        cmdBox.classList.remove('hidden');
+        const field = document.getElementById('food-search-field');
+        const alreadyOpen = Motion.isOpen(cmdBox);
+        // A fresh box starts with the search as a round icon; it unrolls once the box has grown
+        if (!alreadyOpen) SearchField.collapse(field, true);
+        Motion.openPop(cmdBox, trigger, { scale: 0.9, duration: 340 });
 
         const inputEl = document.getElementById('food-name');
         inputEl.placeholder = `Search food for ${labelText.toLowerCase()} (e.g. eggs, oats, chicken)...`;
         cmdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => inputEl.focus(), 100);
+        setTimeout(() => {
+            SearchField.expand(field);
+            inputEl.focus({ preventScroll: true });
+        }, alreadyOpen || Motion.reduced ? 0 : 200);
     }
 
     closeCommandBox() {
         this.resetSelection();
-        document.getElementById('food-command-box').classList.add('hidden');
+        Motion.closePop(document.getElementById('food-command-box'));
     }
 
     clearSearchInput() {
@@ -115,11 +127,11 @@ class FoodSearch {
             return;
         }
 
-        document.getElementById('preview-card').classList.add('hidden');
+        Motion.toggleHidden(document.getElementById('preview-card'), false);
         this.selectedFood = null;
 
         if (query.length < 2) {
-            box.classList.add('hidden');
+            Motion.closePop(box);
             spinner.classList.add('hidden');
             return;
         }
@@ -166,7 +178,7 @@ class FoodSearch {
             box.innerHTML = aiPending
                 ? `<div class="p-3 text-xs text-gray-500 text-center">Searching...</div>`
                 : `<div class="p-3 text-xs text-gray-500 text-center">No match found. Try describing it differently.</div>`;
-            box.classList.remove('hidden');
+            Motion.openPop(box, document.getElementById('food-name'), { scale: 0.94, duration: 220 });
             return;
         }
 
@@ -186,7 +198,7 @@ class FoodSearch {
         const pending = aiPending ? `<div class="p-2 text-[11px] text-gray-400 text-center">Looking for more suggestions...</div>` : '';
 
         box.innerHTML = items + pending;
-        box.classList.remove('hidden');
+        Motion.openPop(box, document.getElementById('food-name'), { scale: 0.94, duration: 220 });
     }
 
     selectFoodItem(product) {
@@ -208,7 +220,7 @@ class FoodSearch {
         this.currentPreviewPortions = 1;
         document.getElementById('food-name').value = this.selectedFood.name;
         document.getElementById('clear-search-btn').classList.remove('hidden');
-        document.getElementById('suggestions-box').classList.add('hidden');
+        Motion.closePop(document.getElementById('suggestions-box'));
         document.getElementById('preview-name').innerText = this.selectedFood.name;
 
         const modeSwitch = document.getElementById('unit-mode-switch');
@@ -222,7 +234,7 @@ class FoodSearch {
         }
 
         this.setMeasureMode('serving');
-        document.getElementById('preview-card').classList.remove('hidden');
+        Motion.toggleHidden(document.getElementById('preview-card'), true);
     }
 
     setMeasureMode(mode) {
@@ -232,14 +244,11 @@ class FoodSearch {
         const servingCtrl = document.getElementById('serving-control');
         const weightCtrl = document.getElementById('weight-control');
 
+        this.modePill.select(mode === 'serving' ? servingBtn : weightBtn);
         if (mode === 'serving') {
-            servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
-            weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
             servingCtrl.classList.remove('hidden');
             weightCtrl.classList.add('hidden');
         } else {
-            weightBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition bg-indigo-600 text-white shadow-xs';
-            servingBtn.className = 'flex-1 py-1.5 rounded-lg font-semibold transition text-gray-600 hover:text-indigo-600';
             weightCtrl.classList.remove('hidden');
             servingCtrl.classList.add('hidden');
             document.getElementById('custom-weight-input').focus();
@@ -275,7 +284,7 @@ class FoodSearch {
         if (!food) return;
         const multiplier = this.getEffectiveMultiplier();
 
-        document.getElementById('preview-portions-display').innerText = this.currentPreviewPortions;
+        Odometer.set('preview-portions-display', this.currentPreviewPortions);
 
         if (this.isWeightMode()) {
             document.getElementById('preview-portion-label').innerText = `${this.enteredWeight()}${food.weightInfo.unit} (base: ${food.portion})`;
@@ -283,11 +292,11 @@ class FoodSearch {
             document.getElementById('preview-portion-label').innerText = FoodSearch.formatScaledPortion(food.portion, this.currentPreviewPortions);
         }
 
-        document.getElementById('preview-kcal').innerText = Math.round(food.kcal * multiplier);
-        document.getElementById('preview-protein').innerText = (food.protein * multiplier).toFixed(1);
-        document.getElementById('preview-carbs').innerText = (food.carbs * multiplier).toFixed(1);
-        document.getElementById('preview-fat').innerText = (food.fat * multiplier).toFixed(1);
-        document.getElementById('preview-fiber').innerText = (food.fiber * multiplier).toFixed(1);
+        Odometer.set('preview-kcal', Math.round(food.kcal * multiplier));
+        Odometer.set('preview-protein', (food.protein * multiplier).toFixed(1));
+        Odometer.set('preview-carbs', (food.carbs * multiplier).toFixed(1));
+        Odometer.set('preview-fat', (food.fat * multiplier).toFixed(1));
+        Odometer.set('preview-fiber', (food.fiber * multiplier).toFixed(1));
     }
 
     resetSelection() {
@@ -296,8 +305,8 @@ class FoodSearch {
         this.currentPreviewPortions = 1;
         this.measureMode = 'serving';
         document.getElementById('food-name').value = '';
-        document.getElementById('suggestions-box').classList.add('hidden');
-        document.getElementById('preview-card').classList.add('hidden');
+        Motion.closePop(document.getElementById('suggestions-box'));
+        Motion.toggleHidden(document.getElementById('preview-card'), false);
         document.getElementById('clear-search-btn').classList.add('hidden');
         document.getElementById('loading-spinner').classList.add('hidden');
     }

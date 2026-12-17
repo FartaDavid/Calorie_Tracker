@@ -19,16 +19,16 @@ class ProfileManager {
         if (prof.daily_goal) {
             this.app.dailyGoal = prof.daily_goal;
             document.getElementById('profile-goal-input').value = prof.daily_goal;
-            document.getElementById('goal-display-text').innerText = prof.daily_goal;
+            Odometer.set('goal-display-text', prof.daily_goal);
         }
         if (prof.macro_targets) {
             this.app.applyMacroTargetsToUI(prof.macro_targets);
         }
         if (prof.height_cm) {
             document.getElementById('profile-height-input').value = prof.height_cm;
-            document.getElementById('profile-height-badge').innerText = prof.height_cm;
+            Odometer.set('profile-height-badge', prof.height_cm);
         } else {
-            document.getElementById('profile-height-badge').innerText = '--';
+            Odometer.set('profile-height-badge', '--');
         }
         if (prof.birth_date) {
             document.getElementById('profile-dob-input').value = DateUtils.isoToEU(prof.birth_date);
@@ -74,7 +74,7 @@ class ProfileManager {
 
         if (result.status === 'succes') {
             this.app.dailyGoal = result.daily_goal;
-            document.getElementById('goal-display-text').innerText = this.app.dailyGoal;
+            Odometer.set('goal-display-text', this.app.dailyGoal);
             if (result.macro_targets) {
                 this.app.applyMacroTargetsToUI(result.macro_targets);
             }
@@ -120,9 +120,9 @@ class ProfileManager {
             if (data.status === 'succes') {
                 this.lastAIRecommendation = data;
                 document.getElementById('ai-rec-advice').innerText = data.advice;
-                document.getElementById('rec-loss-val').innerText = data.weight_loss_kcal;
-                document.getElementById('rec-maint-val').innerText = data.maintenance_kcal;
-                document.getElementById('rec-gain-val').innerText = data.muscle_gain_kcal;
+                Odometer.set('rec-loss-val', data.weight_loss_kcal);
+                Odometer.set('rec-maint-val', data.maintenance_kcal);
+                Odometer.set('rec-gain-val', data.muscle_gain_kcal);
 
                 if (data.macros_loss) {
                     document.getElementById('rec-loss-macros').innerText = ProfileManager.formatMacros(data.macros_loss);
@@ -180,10 +180,17 @@ class WeightLog {
         this.calYear = new Date().getFullYear();
         this.calMonth = new Date().getMonth();
 
+        // The Week / Month / Year / All highlight glides between the tabs
+        this.rangePill = new TabPill(document.getElementById('weight-range-tabs'), {
+            items: '.weight-range-btn', pillClass: 'bg-white shadow-xs',
+            active: 'text-indigo-600', idle: 'text-gray-600 hover:text-indigo-600'
+        });
+        this.rangePill.select(document.querySelector(`.weight-range-btn[data-range="${this.chartRange}"]`), false);
+
         document.addEventListener('click', (e) => {
             const calWrap = document.getElementById('weight-date-picker-wrap');
             if (calWrap && !calWrap.contains(e.target)) {
-                document.getElementById('weight-calendar-popover')?.classList.add('hidden');
+                Motion.closePop(document.getElementById('weight-calendar-popover'));
             }
 
             const periodWrap = document.getElementById('weight-period-nav-wrap');
@@ -194,7 +201,8 @@ class WeightLog {
     }
 
     // ---------- Interactive Weight Calendar ----------
-    openWeightCalendar() {
+    // `origin` is the input or button that was used: the calendar grows out of it
+    openWeightCalendar(origin = null) {
         const pop = document.getElementById('weight-calendar-popover');
         if (!pop) return;
 
@@ -206,16 +214,16 @@ class WeightLog {
         this.calMonth = m - 1;
 
         this.renderWeightCalendar();
-        pop.classList.remove('hidden');
+        Motion.openPop(pop, origin);
     }
 
-    toggleWeightCalendar() {
+    toggleWeightCalendar(origin = null) {
         const pop = document.getElementById('weight-calendar-popover');
         if (!pop) return;
-        if (pop.classList.contains('hidden')) {
-            this.openWeightCalendar();
+        if (!Motion.isOpen(pop)) {
+            this.openWeightCalendar(origin);
         } else {
-            pop.classList.add('hidden');
+            Motion.closePop(pop);
         }
     }
 
@@ -248,7 +256,7 @@ class WeightLog {
         if (input) {
             input.value = DateUtils.isoToEU(isoDate);
         }
-        document.getElementById('weight-calendar-popover')?.classList.add('hidden');
+        Motion.closePop(document.getElementById('weight-calendar-popover'));
     }
 
     onDateInputTyped(inputEl) {
@@ -259,7 +267,7 @@ class WeightLog {
             this.calYear = y;
             this.calMonth = m - 1;
             const pop = document.getElementById('weight-calendar-popover');
-            if (pop && !pop.classList.contains('hidden')) {
+            if (pop && Motion.isOpen(pop)) {
                 this.renderWeightCalendar();
             }
         }
@@ -328,23 +336,24 @@ class WeightLog {
 
     // ---------- Period Dropdown (Week / Month / Year) ----------
     closePeriodDropdown() {
-        document.getElementById('weight-period-dropdown')?.classList.add('hidden');
+        Motion.closePop(document.getElementById('weight-period-dropdown'));
         const chev = document.getElementById('weight-period-chevron');
         if (chev) chev.style.transform = 'rotate(0deg)';
     }
 
-    togglePeriodDropdown() {
+    // `origin` is the button that was pressed: the list grows out of it
+    togglePeriodDropdown(origin = null) {
         if (this.chartRange === 'all') return;
         const dd = document.getElementById('weight-period-dropdown');
         if (!dd) return;
 
-        if (!dd.classList.contains('hidden')) {
+        if (Motion.isOpen(dd)) {
             this.closePeriodDropdown();
             return;
         }
 
         this.renderPeriodDropdown();
-        dd.classList.remove('hidden');
+        Motion.openPop(dd, origin, { scale: 0.9 });
         const chev = document.getElementById('weight-period-chevron');
         if (chev) chev.style.transform = 'rotate(180deg)';
 
@@ -487,23 +496,23 @@ class WeightLog {
         const diffEl = document.getElementById('profile-weight-diff');
 
         if (entries.length === 0) {
-            currentEl.innerText = '--';
-            diffEl.innerText = '--';
+            Odometer.set(currentEl, '--');
+            Odometer.set(diffEl, '--');
             diffEl.className = 'text-lg font-extrabold text-gray-800 mt-0.5';
             return;
         }
 
         const latest = entries[0].weight_kg;
         const oldest = entries[entries.length - 1].weight_kg;
-        currentEl.innerText = latest.toFixed(1);
+        Odometer.set(currentEl, latest.toFixed(1));
 
         if (entries.length > 1) {
             const diff = +(latest - oldest).toFixed(1);
             const sign = diff > 0 ? '+' : '';
-            diffEl.innerText = `${sign}${diff}`;
+            Odometer.set(diffEl, `${sign}${diff}`);
             diffEl.className = `text-lg font-extrabold mt-0.5 ${diff < 0 ? 'text-emerald-600' : (diff > 0 ? 'text-amber-600' : 'text-gray-800')}`;
         } else {
-            diffEl.innerText = '0.0';
+            Odometer.set(diffEl, '0.0');
             diffEl.className = 'text-lg font-extrabold text-gray-800 mt-0.5';
         }
     }
@@ -527,7 +536,7 @@ class WeightLog {
         const result = await res.json();
         if (result.status === 'succes') {
             document.getElementById('weight-kg-input').value = '';
-            document.getElementById('weight-calendar-popover')?.classList.add('hidden');
+            Motion.closePop(document.getElementById('weight-calendar-popover'));
             this.jumpPeriodToDate(dateISO);
             if (result.macro_targets) {
                 this.app.applyMacroTargetsToUI(result.macro_targets);
@@ -677,12 +686,7 @@ class WeightLog {
         const sortedAll = [...weights].sort((a, b) => a.date.localeCompare(b.date));
         const todayDate = this.parseLocalNoon(this.app.todayStr);
 
-        document.querySelectorAll('.weight-range-btn').forEach(btn => {
-            const active = btn.dataset.range === this.chartRange;
-            btn.className = active
-                ? 'weight-range-btn py-1.5 rounded-lg transition bg-white shadow-xs text-indigo-600'
-                : 'weight-range-btn py-1.5 rounded-lg transition text-gray-600 hover:text-indigo-600';
-        });
+        this.rangePill.select(document.querySelector(`.weight-range-btn[data-range="${this.chartRange}"]`));
 
         let startDate;
         let endDate;
@@ -748,7 +752,7 @@ class WeightLog {
         if (filtered.length === 0) {
             delBtn?.classList.add('hidden');
             if (topLabelEl) topLabelEl.textContent = 'Average';
-            valEl.textContent = '-- kg';
+            Odometer.set(valEl, '-- kg');
             dateEl.textContent = 'No entries';
             rangeEl.textContent = '';
             wrap.innerHTML = `
@@ -868,7 +872,7 @@ class WeightLog {
             this.selectedPointIdx = null;
             this.selectedEntryId = null;
             if (topLabelEl) topLabelEl.textContent = 'Average';
-            valEl.textContent = `${periodAvg.toFixed(1)} kg`;
+            Odometer.set(valEl, `${periodAvg.toFixed(1)} kg`);
             dateEl.textContent = countLabel;
             delBtn?.classList.add('hidden');
             if (scrubLine) scrubLine.setAttribute('opacity', '0');
@@ -899,7 +903,7 @@ class WeightLog {
                 this.selectedPointIdx = idx;
                 const pt = points[idx];
                 if (topLabelEl) topLabelEl.textContent = 'Selected';
-                valEl.textContent = `${pt.weight_kg.toFixed(1)} kg`;
+                Odometer.set(valEl, `${pt.weight_kg.toFixed(1)} kg`);
                 dateEl.textContent = pt.displayLabel || this.formatChartDate(pt.date, showYearInLabels);
                 this.selectedEntryId = pt.id || null;
                 if (delBtn) delBtn.classList.toggle('hidden', !this.selectedEntryId);

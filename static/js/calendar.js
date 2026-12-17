@@ -14,7 +14,7 @@ class DateNavigator {
         document.addEventListener('click', (e) => {
             const dateNav = document.getElementById('date-nav-container');
             if (dateNav && !dateNav.contains(e.target)) {
-                document.getElementById('calendar-popover').classList.add('hidden');
+                Motion.closePop(document.getElementById('calendar-popover'));
             }
         });
     }
@@ -60,14 +60,15 @@ class DateNavigator {
         }
     }
 
-    async toggleCalendar() {
+    // `origin` is the date button that was pressed: the calendar grows out of it
+    async toggleCalendar(origin = null) {
         const pop = document.getElementById('calendar-popover');
-        if (pop.classList.contains('hidden')) {
+        if (!Motion.isOpen(pop)) {
             await this.fetchLoggedDates();
             this.renderCalendar();
-            pop.classList.remove('hidden');
+            Motion.openPop(pop, origin);
         } else {
-            pop.classList.add('hidden');
+            Motion.closePop(pop);
         }
     }
 
@@ -175,7 +176,7 @@ class DateNavigator {
     selectCalendarDate(isoDate) {
         if (isoDate > this.app.todayStr) return;
         this.selectedDate = isoDate;
-        document.getElementById('calendar-popover').classList.add('hidden');
+        Motion.closePop(document.getElementById('calendar-popover'));
         this.refreshActiveDateViews();
     }
 
@@ -195,7 +196,7 @@ class DateNavigator {
 
         if (nextStr > this.app.todayStr) return;
         this.selectedDate = nextStr;
-        document.getElementById('calendar-popover').classList.add('hidden');
+        Motion.closePop(document.getElementById('calendar-popover'));
         this.refreshActiveDateViews();
     }
 }

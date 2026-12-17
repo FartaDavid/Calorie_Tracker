@@ -29,9 +29,19 @@ class WorkoutLog {
         document.addEventListener('click', (e) => {
             const picker = document.getElementById('exercise-picker');
             if (picker && !picker.contains(e.target)) {
-                document.getElementById('exercise-suggestions').classList.add('hidden');
+                Motion.closePop(document.getElementById('exercise-suggestions'));
             }
         });
+    }
+
+    // Leaving an empty search box rolls it back up into the round icon
+    onExerciseBlur() {
+        setTimeout(() => {
+            const input = document.getElementById('workout-exercise-input');
+            if (input && document.activeElement !== input && input.value.trim() === '') {
+                SearchField.collapse('exercise-search-field');
+            }
+        }, 160);
     }
 
     showMessage(text, className) {
@@ -161,7 +171,7 @@ class WorkoutLog {
         const input = document.getElementById('workout-exercise-input');
         input.value = '';
         this.clearSelection();
-        document.getElementById('exercise-suggestions').classList.add('hidden');
+        Motion.closePop(document.getElementById('exercise-suggestions'));
         this.updateSetsVisibility();
         this.scheduleLastTime();
         input.focus();
@@ -181,7 +191,7 @@ class WorkoutLog {
 
         const query = input.value.trim();
         if (query.length < 2 || this.selected) {
-            box.classList.add('hidden');
+            Motion.closePop(box);
             return;
         }
 
@@ -198,7 +208,7 @@ class WorkoutLog {
                     </div>
                 </div>`).join('');
         }
-        box.classList.remove('hidden');
+        Motion.openPop(box, input, { scale: 0.94, duration: 220 });
     }
 
     pickExercise(index) {
@@ -206,7 +216,7 @@ class WorkoutLog {
         if (!ex) return;
         this.selected = ex;
         document.getElementById('workout-exercise-input').value = ex.name;
-        document.getElementById('exercise-suggestions').classList.add('hidden');
+        Motion.closePop(document.getElementById('exercise-suggestions'));
         this.updateSetsVisibility();
         this.scheduleLastTime();
 
@@ -279,6 +289,9 @@ class WorkoutLog {
         if (!res.ok) return;
         const exercises = await res.json();
 
+        // A card that is folding away finishes before the list is redrawn
+        await Motion.settled();
+
         const listEl = document.getElementById('workout-list');
         if (exercises.length === 0) {
             listEl.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">No exercises logged for this day.</p>';
@@ -318,8 +331,7 @@ class WorkoutLog {
             </li>`;
         }).join('');
 
-        return `
-        <div class="bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
+        const content = `
             <button type="button" onclick="app.workouts.toggleExercise(${ex.id})"
                 class="w-full flex items-center gap-3 p-3 text-left">
                 ${this.thumbHtml(ex.image, 'w-14 h-14')}
@@ -335,16 +347,23 @@ class WorkoutLog {
                 <p class="text-[10px] text-gray-400 mt-1.5">Change reps or kg and tap outside the field to save.</p>
                 <div class="flex justify-end mt-2">
                     <button type="button" onclick="app.workouts.deleteWorkout(${ex.id})"
-                        class="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-1">Delete exercise</button>
+                        data-hold data-hold-ms="700" data-hold-hint="Hold to delete" title="Hold to delete this exercise"
+                        class="text-xs text-red-500 hover:text-red-700 font-semibold px-3 py-1.5 rounded-lg">Hold to delete</button>
                 </div>
-            </div>
-        </div>`;
+            </div>`;
+
+        return SwipeRows.row({
+            attrs: `data-workout-row="${ex.id}"`,
+            contentClass: 'bg-gray-50 rounded-xl border border-gray-100 overflow-hidden',
+            content,
+            actions: [{ icon: 'trash', label: 'Hold', title: 'Hold to delete', hold: true, hint: 'Hold to delete', onclick: `app.workouts.deleteWorkout(${ex.id})` }]
+        });
     }
 
     toggleExercise(id) {
         const nowOpen = !this.expandedIds.has(id);
         if (nowOpen) this.expandedIds.add(id); else this.expandedIds.delete(id);
-        document.getElementById(`workout-details-${id}`).classList.toggle('hidden', !nowOpen);
+        Motion.toggleHidden(document.getElementById(`workout-details-${id}`), nowOpen);
         document.getElementById(`workout-chevron-${id}`).classList.toggle('rotate-180', nowOpen);
     }
 
@@ -387,13 +406,18 @@ class WorkoutLog {
             this.updateSetsVisibility();
             this.scheduleLastTime();
             document.getElementById('workout-msg').classList.add('hidden');
+            SearchField.collapse('exercise-search-field');
             this.loadWorkouts();
         } else {
             this.showMessage(result.message || 'Could not save exercise.', 'bg-red-50 text-red-600 text-xs p-2.5 rounded-xl mb-3 font-medium');
         }
     }
 
+    // The card folds away while the request runs; loadWorkouts waits for the fold
     async deleteWorkout(id) {
+        const row = document.querySelector(`[data-workout-row="${id}"]`);
+        this.expandedIds.delete(id);
+        if (row) Motion.collapse(row);
         await ApiClient.delete(`/api/workouts/${id}`);
         this.loadWorkouts();
     }

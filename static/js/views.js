@@ -10,6 +10,10 @@ class ViewManager {
         // so data for all panels has to be loaded instead of just the active tab's.
         this.desktopQuery = window.matchMedia('(min-width: 1024px)');
         this.desktopQuery.addEventListener('change', () => this.switchView(this.currentActiveTab));
+
+        // The highlight glides between the main tabs
+        this.tabPill = new TabPill(document.getElementById('main-tabs'), { items: '.main-tab' });
+        this.tabPill.select(document.getElementById('tab-btn-tracker'), false);
     }
 
     get isDesktop() {
@@ -54,15 +58,8 @@ class ViewManager {
             }
         });
 
-        const mainTabs = ['tracker', 'workouts', 'friends', 'profile'];
-        mainTabs.forEach(t => {
-            const btnEl = document.getElementById(`tab-btn-${t}`);
-            if (t === viewName) {
-                btnEl.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition bg-indigo-600 text-white shadow-xs';
-            } else {
-                btnEl.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition text-gray-600 hover:text-indigo-600 relative';
-            }
-        });
+        // No tab is highlighted while Settings is open
+        this.tabPill.select(document.getElementById(`tab-btn-${viewName}`));
 
         const settingsBtn = document.getElementById('header-settings-btn');
         if (viewName === 'settings') {

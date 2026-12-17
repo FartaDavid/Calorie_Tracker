@@ -100,3 +100,39 @@ class ColorUtils {
         return `#${[nr, ng, nb].map(v => v.toString(16).padStart(2, '0')).join('')}`;
     }
 }
+
+// Two-sided toggle button: pressing it slides the accent highlight to the other side
+class SlideSwitch {
+    // `onclick` is inline JS; inside it `this` is the button element
+    static render({ id = '', left, right, isRight, onclick, title = '', classes = '' }) {
+        return `
+        <button type="button" ${id ? `id="${id}"` : ''} title="${title}" onclick="${onclick}"
+            class="slide-switch relative flex items-center bg-gray-100 rounded-lg p-0.5 font-bold select-none ${classes}">
+            <span class="slide-thumb absolute top-0.5 bottom-0.5 left-0.5 rounded-md bg-indigo-600"
+                style="width: calc(50% - 2px); transform: translateX(${isRight ? '100%' : '0'});"></span>
+            <span class="slide-left relative flex-1 h-full flex items-center justify-center transition-colors duration-200 ${isRight ? 'text-gray-500' : 'text-white'}">${left}</span>
+            <span class="slide-right relative flex-1 h-full flex items-center justify-center transition-colors duration-200 ${isRight ? 'text-white' : 'text-gray-500'}">${right}</span>
+        </button>`;
+    }
+
+    // Slides the highlight to the other side without re-rendering. The thumb stretches while
+    // it travels and lands round again (see Motion.squash).
+    static set(button, isRight) {
+        if (!button) return;
+        const thumb = button.querySelector('.slide-thumb');
+        const left = button.querySelector('.slide-left');
+        const right = button.querySelector('.slide-right');
+        Motion.squash(thumb, () => {
+            thumb.style.transform = `translateX(${isRight ? '100%' : '0'})`;
+            left.classList.toggle('text-white', !isRight);
+            left.classList.toggle('text-gray-500', isRight);
+            right.classList.toggle('text-white', isRight);
+            right.classList.toggle('text-gray-500', !isRight);
+        }, { base: isRight ? '100%' : '0px', duration: 480 });
+    }
+
+    // How long the squash takes, so a re-render can wait for it
+    static get SETTLE_MS() {
+        return 460;
+    }
+}

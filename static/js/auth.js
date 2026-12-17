@@ -2,11 +2,18 @@
 class AuthPage {
     constructor() {
         this.authMode = 'login';
+        this.tabPill = null;
     }
 
     init() {
         const savedTheme = localStorage.getItem('tracker_theme_mode') || 'light';
         this.applyLoginThemeUI(savedTheme);
+
+        this.tabPill = new TabPill(document.getElementById('auth-tabs'), {
+            items: '.auth-tab', pillClass: 'bg-white shadow',
+            active: 'text-indigo-600', idle: 'text-gray-600'
+        });
+        this.tabPill.select(document.getElementById('tab-login'), false);
     }
 
     applyLoginThemeUI(mode) {
@@ -22,9 +29,12 @@ class AuthPage {
         }
     }
 
-    toggleLoginTheme() {
+    // The new theme spreads out from the button that was pressed
+    toggleLoginTheme(event) {
         const current = document.body.classList.contains('dark-mode') ? 'dark' : 'light';
-        this.applyLoginThemeUI(current === 'dark' ? 'light' : 'dark');
+        const next = current === 'dark' ? 'light' : 'dark';
+        const origin = (event && event.currentTarget) || document.getElementById('login-theme-toggle');
+        Motion.themeWipe(origin, () => this.applyLoginThemeUI(next));
     }
 
     toggleAuthMode(mode) {
@@ -32,17 +42,10 @@ class AuthPage {
         const errorBox = document.getElementById('auth-error');
         errorBox.classList.add('hidden');
 
-        if (mode === 'login') {
-            document.getElementById('tab-login').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600';
-            document.getElementById('tab-register').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600';
-            document.getElementById('goal-field').classList.add('hidden');
-            document.getElementById('auth-submit-btn').innerText = 'Sign In';
-        } else {
-            document.getElementById('tab-register').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition bg-white shadow text-indigo-600';
-            document.getElementById('tab-login').className = 'flex-1 py-2 font-semibold rounded-lg text-sm transition text-gray-600';
-            document.getElementById('goal-field').classList.remove('hidden');
-            document.getElementById('auth-submit-btn').innerText = 'Create Account';
-        }
+        const isLogin = mode === 'login';
+        this.tabPill.select(document.getElementById(isLogin ? 'tab-login' : 'tab-register'));
+        document.getElementById('goal-field').classList.toggle('hidden', isLogin);
+        document.getElementById('auth-submit-btn').innerText = isLogin ? 'Sign In' : 'Create Account';
     }
 
     async submitAuth(event) {

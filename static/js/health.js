@@ -19,7 +19,7 @@ class HealthSync {
     }
 
     async regenerateHealthToken() {
-        if (!confirm('Generate a new token? Your old iOS Shortcut will stop working until updated.')) return;
+        // The button is hold-to-confirm (data-hold in index.html), so no confirm() dialog is needed
         const res = await ApiClient.post('/api/health_token');
         if (res.ok) {
             const data = await res.json();

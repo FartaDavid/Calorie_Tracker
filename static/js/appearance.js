@@ -12,6 +12,36 @@ class AppearanceSettings {
         this.setAccentColor(this.currentAccentColor, false);
     }
 
+    // Builds the theme toggle on first use, then only moves its knob
+    syncThemeSwitch(isDark, animate) {
+        const container = document.getElementById('theme-switch-container');
+        if (!container) return;
+
+        let toggle = container.querySelector('.knob-switch');
+        if (!toggle) {
+            container.innerHTML = `
+                <div class="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3">
+                    <div>
+                        <p id="theme-switch-title" class="text-sm font-bold text-gray-800"></p>
+                        <p class="text-[11px] text-gray-400">Tap the switch to change the theme</p>
+                    </div>
+                    <button type="button" id="theme-switch" role="switch" class="knob-switch"
+                        aria-label="Dark mode" onclick="app.appearance.toggleThemeMode(event)">
+                        <span class="ks-icon ks-sun">☀</span>
+                        <span class="ks-icon ks-moon">🌙</span>
+                        <span class="knob"></span>
+                    </button>
+                </div>`;
+            toggle = container.querySelector('.knob-switch');
+            toggle.setAttribute('aria-checked', String(isDark));
+        } else if (animate) {
+            Motion.squash(toggle.querySelector('.knob'), () => toggle.setAttribute('aria-checked', String(isDark)), { duration: 560 });
+        } else {
+            toggle.setAttribute('aria-checked', String(isDark));
+        }
+        document.getElementById('theme-switch-title').textContent = isDark ? 'Dark mode' : 'Light mode';
+    }
+
     persistAccountSettings() {
         clearTimeout(this.settingsSaveTimeout);
         this.settingsSaveTimeout = setTimeout(() => {
@@ -54,23 +84,27 @@ class AppearanceSettings {
         }
     }
 
-    setThemeMode(mode, shouldPersist = true) {
+    // `event` (from the click) tells the wipe where to start: the toggle that was pressed
+    toggleThemeMode(event) {
+        const origin = (event && event.currentTarget) || document.getElementById('theme-switch');
+        this.setThemeMode(this.currentThemeMode === 'dark' ? 'light' : 'dark', true, origin);
+    }
+
+    // With an `origin` element the new theme spreads out from it like ink; without one
+    // (page load) it is applied at once.
+    setThemeMode(mode, shouldPersist = true, origin = null) {
         this.currentThemeMode = mode === 'dark' ? 'dark' : 'light';
         const isDark = this.currentThemeMode === 'dark';
 
-        document.body.classList.toggle('dark-mode', isDark);
-        localStorage.setItem('tracker_theme_mode', this.currentThemeMode);
-
-        const lightBtn = document.getElementById('theme-light-btn');
-        const darkBtn = document.getElementById('theme-dark-btn');
-        if (lightBtn && darkBtn) {
-            if (isDark) {
-                darkBtn.className = 'py-3 px-4 rounded-xl border-2 border-indigo-300 bg-indigo-50 text-indigo-600 font-bold text-sm flex items-center justify-center gap-2 transition';
-                lightBtn.className = 'py-3 px-4 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition';
-            } else {
-                lightBtn.className = 'py-3 px-4 rounded-xl border-2 border-indigo-300 bg-indigo-50 text-indigo-600 font-bold text-sm flex items-center justify-center gap-2 transition';
-                darkBtn.className = 'py-3 px-4 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition';
-            }
+        const apply = () => {
+            document.body.classList.toggle('dark-mode', isDark);
+            localStorage.setItem('tracker_theme_mode', this.currentThemeMode);
+            this.syncThemeSwitch(isDark, !!origin);
+        };
+        if (origin) {
+            Motion.themeWipe(origin, apply);
+        } else {
+            apply();
         }
 
         if (shouldPersist) {

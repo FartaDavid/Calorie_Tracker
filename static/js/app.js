@@ -32,6 +32,10 @@ class TrackerApp {
 
         this.dates.registerOutsideClickHandler();
         this.food.registerOutsideClickHandler();
+
+        HoldButton.init();
+        SwipeRows.init();
+        SearchField.init();
     }
 
     // Initialize UI
@@ -51,15 +55,10 @@ class TrackerApp {
         if (!targets) return;
         const changed = JSON.stringify(targets) !== JSON.stringify(this.macroTargets);
         this.macroTargets = targets;
-        document.getElementById('target-protein').innerText = targets.protein;
-        document.getElementById('target-carbs').innerText = targets.carbs;
-        document.getElementById('target-fat').innerText = targets.fat;
-        document.getElementById('target-fiber').innerText = targets.fiber;
-
-        document.getElementById('profile-macro-protein').innerText = targets.protein;
-        document.getElementById('profile-macro-carbs').innerText = targets.carbs;
-        document.getElementById('profile-macro-fat').innerText = targets.fat;
-        document.getElementById('profile-macro-fiber').innerText = targets.fiber;
+        ['protein', 'carbs', 'fat', 'fiber'].forEach(macro => {
+            Odometer.set(`target-${macro}`, targets[macro]);
+            Odometer.set(`profile-macro-${macro}`, targets[macro]);
+        });
 
         // Tracker and Profile are visible together on desktop, so refresh the tracker's macro bars
         if (changed && this.views.isDesktop) this.meals.loadMeals();

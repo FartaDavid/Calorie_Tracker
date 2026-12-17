@@ -26,6 +26,11 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
 * **Authentication & Account-Synced Appearance:**
   * User registration and login with PBKDF2/scrypt password hashing (`werkzeug.security`) and 30-day persistent sessions.
   * **Light Mode / Dark Mode** (available both in Settings and directly on the Sign In / Sign Up screen) and **Accent Color** customization (6 presets + custom hex color picker), automatically synced to your user profile in SQLite.
+* **Motion & Interaction:** (all of it respects the system's *reduce motion* setting)
+  * The light/dark switch has a knob that stretches as it slides, and the new theme spreads out from the switch like ink (View Transitions API; browsers without it switch instantly).
+  * Numbers (calories, macros, weight) roll digit by digit when they change.
+  * Logged foods, exercises and friends can be swiped sideways to reveal actions. Deleting is hold-to-confirm: let go early and the fill drains back. Deleted rows fold away and the list closes the gap.
+  * Tabs share a highlight pill that glides (leading edge first), popovers and menus grow out of the button that opened them, and search boxes unroll from a round icon.
 * **iOS Web App Ready:**
   * Configured with Apple touch icons (`static/icon.png`) and mobile web app meta tags so it can be added directly to an iPhone Home Screen,.
 
@@ -60,7 +65,7 @@ A mobile-first, full-stack web application for tracking daily calories, macronut
 │   ├── icon.png               # App icon & Apple Home Screen touch icon
 │   ├── data/
 │   │   └── exercises.json     # Exercise library (free-exercise-db, Unlicense)
-│   └── js/                    # Frontend classes: TrackerApp, FoodSearch, MealLog, WorkoutLog, ExerciseLibrary, FriendsManager, ProfileManager, ...
+│   └── js/                    # Frontend classes (motion.js, odometer.js, hold.js, swipe.js, tabpill.js, searchfield.js hold the animations): TrackerApp, FoodSearch, MealLog, WorkoutLog, ExerciseLibrary, FriendsManager, ProfileManager, ...
 ├── requirements.txt           # Python dependencies
 ├── calories.db                # SQLite database (auto-created on first run, git-ignored)
 ├── .env                       # Environment secrets (GEMINI_API_KEY, FLASK_SECRET_KEY)
